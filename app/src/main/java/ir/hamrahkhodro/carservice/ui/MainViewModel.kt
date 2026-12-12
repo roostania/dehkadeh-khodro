@@ -36,7 +36,7 @@ import java.util.concurrent.TimeUnit
 enum class MainNavTab(val titleFa: String) {
     DASHBOARD("پنل وضعیت"),
     QUICK_SERVICE("ثبت سریع"),
-    STANDARDS("استانداردها"),
+    STANDARDS("پیش فرض ها"),
     TOOLS("مدارک و ابزار")
 }
 
