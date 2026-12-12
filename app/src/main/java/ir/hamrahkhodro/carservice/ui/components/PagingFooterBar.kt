@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.hamrahkhodro.carservice.domain.NumberFormatter
+import ir.hamrahkhodro.carservice.ui.sound.LocalBeep
 import ir.hamrahkhodro.carservice.ui.theme.LocalCockpitPalette
 
 @Composable
@@ -47,6 +48,7 @@ fun PagingFooterBar(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
 
     BoxWithConstraints(
         modifier = modifier
@@ -66,7 +68,7 @@ fun PagingFooterBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedButton(
-                onClick = onPrevious,
+                onClick = { beep(); onPrevious() },
                 enabled = currentPage > 0,
                 modifier = Modifier
                     .weight(1f)
@@ -112,7 +114,7 @@ fun PagingFooterBar(
                                     .width(if (active) 20.dp else 7.dp)
                                     .clip(CircleShape)
                                     .background(if (active) palette.accentCyan else palette.cardBorder)
-                                    .clickable { onSelectPage(idx) }
+                                    .clickable { beep(); onSelectPage(idx) }
                             )
                         }
                     }
@@ -120,7 +122,7 @@ fun PagingFooterBar(
             }
 
             Button(
-                onClick = onNext,
+                onClick = { beep(); onNext() },
                 enabled = currentPage < pageCount - 1,
                 modifier = Modifier
                     .weight(1f)

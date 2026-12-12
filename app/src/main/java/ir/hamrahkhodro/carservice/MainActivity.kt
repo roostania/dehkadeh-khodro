@@ -96,6 +96,8 @@ import ir.hamrahkhodro.carservice.ui.screens.PurchasePaywallScreen
 import ir.hamrahkhodro.carservice.ui.screens.QuickBatchServiceScreen
 import ir.hamrahkhodro.carservice.ui.screens.StandardsScreen
 import ir.hamrahkhodro.carservice.ui.screens.ToolsAndHistoryScreen
+import ir.hamrahkhodro.carservice.ui.sound.LocalBeep
+import ir.hamrahkhodro.carservice.ui.sound.SoundFeedbackManager
 import ir.hamrahkhodro.carservice.ui.theme.HamrahKhodroTheme
 import ir.hamrahkhodro.carservice.ui.theme.LocalCockpitPalette
 import kotlinx.coroutines.launch
@@ -111,6 +113,11 @@ class MainActivity : ComponentActivity() {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
             val lifecycleOwner = LocalLifecycleOwner.current
+            val soundManager = remember { SoundFeedbackManager(applicationContext) }
+
+            DisposableEffect(soundManager) {
+                onDispose { soundManager.release() }
+            }
 
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
@@ -140,7 +147,14 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
 
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides LayoutDirection.Rtl,
+                LocalBeep provides {
+                    if (uiState.settings.beepOnTouch) {
+                        soundManager.playBeep()
+                    }
+                }
+            ) {
                 HamrahKhodroTheme(isDayMode = uiState.settings.isDayMode) {
                     DehkadehKhodroCockpitApp(
                         activity = this,
@@ -511,6 +525,7 @@ private fun MainTabContent(
             onSetUsePersianDigits = viewModel::setUsePersianDigits,
             onSetDayMode = viewModel::setDayMode,
             onSetKeepScreenOn = viewModel::setKeepScreenOn,
+            onSetBeepOnTouch = viewModel::setBeepOnTouch,
             onSetAutoSort = viewModel::setAutoSortByUrgency,
             onSetOrientationMode = viewModel::setOrientationMode,
             onOpenPurchaseGate = onOpenPurchaseGate,
@@ -535,6 +550,7 @@ private fun CockpitTopHeader(
     onOpenPurchaseGate: () -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     val usePersianDigits = uiState.settings.usePersianDigits
     val vehicle = uiState.activeVehicle
     var showVehicleMenu by remember { mutableStateOf(false) }
@@ -599,7 +615,10 @@ private fun CockpitTopHeader(
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(palette.surfaceElevated)
                                     .border(1.dp, palette.cardBorder, RoundedCornerShape(10.dp))
-                                    .clickable(onClick = onToggleDayMode),
+                                    .clickable {
+                                        beep()
+                                        onToggleDayMode()
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -626,7 +645,10 @@ private fun CockpitTopHeader(
                         )
 
                         Button(
-                            onClick = onOpenOdometerKeypad,
+                            onClick = {
+                                beep()
+                                onOpenOdometerKeypad()
+                            },
                             modifier = Modifier.height(48.dp),
                             shape = RoundedCornerShape(12.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp),
@@ -674,7 +696,10 @@ private fun CockpitTopHeader(
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(palette.statusDueSoonTint)
                                     .border(1.dp, palette.statusDueSoon.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-                                    .clickable(onClick = onOpenPurchaseGate)
+                                    .clickable {
+                                        beep()
+                                        onOpenPurchaseGate()
+                                    }
                                     .padding(horizontal = 8.dp, vertical = 6.dp)
                             ) {
                                 Text(
@@ -695,7 +720,10 @@ private fun CockpitTopHeader(
                         )
 
                         Button(
-                            onClick = onOpenOdometerKeypad,
+                            onClick = {
+                                beep()
+                                onOpenOdometerKeypad()
+                            },
                             modifier = Modifier.height(if (isCompactHeight) 44.dp else 50.dp),
                             shape = RoundedCornerShape(13.dp),
                             contentPadding = PaddingValues(horizontal = 14.dp),
@@ -729,13 +757,17 @@ private fun VehicleSelectorButton(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     Box(modifier = modifier) {
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
                 .background(palette.surfaceElevated)
                 .border(1.dp, palette.cardBorder, RoundedCornerShape(12.dp))
-                .clickable(onClick = onOpenMenu)
+                .clickable {
+                    beep()
+                    onOpenMenu()
+                }
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -785,6 +817,7 @@ private fun VehicleSelectorButton(
                         )
                     },
                     onClick = {
+                        beep()
                         onSelectVehicle(v.id)
                         onDismissMenu()
                     }
@@ -793,6 +826,7 @@ private fun VehicleSelectorButton(
             DropdownMenuItem(
                 text = { Text("+ افزودن خودروی جدید", color = palette.accentCyan, fontWeight = FontWeight.Bold) },
                 onClick = {
+                    beep()
                     onDismissMenu()
                     onAddVehicle()
                 }
@@ -810,12 +844,16 @@ private fun OdometerReadoutPill(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(13.dp))
             .background(palette.background)
             .border(1.5.dp, palette.accentCyan.copy(alpha = 0.55f), RoundedCornerShape(13.dp))
-            .clickable(onClick = onClick)
+            .clickable {
+                beep()
+                onClick()
+            }
             .padding(horizontal = 12.dp, vertical = if (isCompact) 5.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -854,6 +892,7 @@ private fun CockpitNavigationRail(
     onToggleDayMode: () -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     val railWidth = if (isCompactHeight) 118.dp else 124.dp
 
     Surface(
@@ -906,7 +945,10 @@ private fun CockpitNavigationRail(
                                     color = if (selected) palette.accentCyan else palette.cardBorder,
                                     shape = RoundedCornerShape(11.dp)
                                 )
-                                .clickable { onSelectTab(tab) }
+                                .clickable {
+                                    beep()
+                                    onSelectTab(tab)
+                                }
                                 .padding(horizontal = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -937,7 +979,10 @@ private fun CockpitNavigationRail(
                                     color = if (selected) palette.accentCyan else palette.cardBorder,
                                     shape = RoundedCornerShape(14.dp)
                                 )
-                                .clickable { onSelectTab(tab) }
+                                .clickable {
+                                    beep()
+                                    onSelectTab(tab)
+                                }
                                 .padding(vertical = 10.dp, horizontal = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -970,7 +1015,10 @@ private fun CockpitNavigationRail(
                     .clip(RoundedCornerShape(10.dp))
                     .background(palette.surfaceElevated)
                     .border(1.dp, palette.cardBorder, RoundedCornerShape(10.dp))
-                    .clickable(onClick = onToggleDayMode)
+                    .clickable {
+                        beep()
+                        onToggleDayMode()
+                    }
                     .padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
@@ -1000,6 +1048,7 @@ private fun CockpitBottomNavBar(
     onSelectTab: (MainNavTab) -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -1020,7 +1069,10 @@ private fun CockpitBottomNavBar(
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
                         .background(if (selected) palette.accentCyan.copy(alpha = 0.2f) else palette.surface)
-                        .clickable { onSelectTab(tab) }
+                        .clickable {
+                            beep()
+                            onSelectTab(tab)
+                        }
                         .padding(vertical = 7.dp, horizontal = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp)

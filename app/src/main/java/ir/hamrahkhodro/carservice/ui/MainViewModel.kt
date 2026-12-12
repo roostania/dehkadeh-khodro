@@ -429,6 +429,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setDayMode(enabled: Boolean) = prefs.setDayMode(enabled)
     fun setKeepScreenOn(enabled: Boolean) = prefs.setKeepScreenOn(enabled)
     fun setAutoSortByUrgency(enabled: Boolean) = prefs.setAutoSortByUrgency(enabled)
+    fun setBeepOnTouch(enabled: Boolean) = prefs.setBeepOnTouch(enabled)
     fun setOrientationMode(mode: String) = prefs.setOrientationMode(mode)
 
     suspend fun exportBackupJson(): String = BackupManager.exportToJson(dao)

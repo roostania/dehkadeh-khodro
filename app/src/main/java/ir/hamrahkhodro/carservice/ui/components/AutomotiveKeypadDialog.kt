@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ir.hamrahkhodro.carservice.domain.NumberFormatter
+import ir.hamrahkhodro.carservice.ui.sound.LocalBeep
 import ir.hamrahkhodro.carservice.ui.theme.LocalCockpitPalette
 
 @Composable
@@ -221,6 +222,7 @@ private fun KeypadHeader(
     onDismiss: () -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -250,7 +252,7 @@ private fun KeypadHeader(
                 .size(38.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(palette.surfaceElevated)
-                .clickable(onClick = onDismiss),
+                .clickable { beep(); onDismiss() },
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -308,6 +310,7 @@ private fun QuickAddChipsRow(
     onStepClick: (Int) -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -320,7 +323,7 @@ private fun QuickAddChipsRow(
                     .clip(RoundedCornerShape(10.dp))
                     .background(palette.surfaceElevated)
                     .border(1.dp, palette.cardBorder, RoundedCornerShape(10.dp))
-                    .clickable { onStepClick(step) }
+                    .clickable { beep(); onStepClick(step) }
                     .padding(horizontal = 2.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -379,12 +382,13 @@ private fun KeypadConfirmRow(
     onConfirm: () -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         OutlinedButton(
-            onClick = onDismiss,
+            onClick = { beep(); onDismiss() },
             modifier = Modifier
                 .weight(1f)
                 .height(btnHeight),
@@ -394,7 +398,7 @@ private fun KeypadConfirmRow(
             Text("انصراف", style = MaterialTheme.typography.titleMedium, maxLines = 1)
         }
         Button(
-            onClick = onConfirm,
+            onClick = { beep(); onConfirm() },
             modifier = Modifier
                 .weight(1.5f)
                 .height(btnHeight),
@@ -420,6 +424,7 @@ private fun KeypadButton(
     onClick: () -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     val bgColor = when (key) {
         "CLEAR" -> palette.statusOverdueTint
         "BACK" -> palette.statusDueSoonTint
@@ -430,7 +435,7 @@ private fun KeypadButton(
             .clip(RoundedCornerShape(12.dp))
             .background(bgColor)
             .border(1.dp, palette.cardBorder, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+            .clickable { beep(); onClick() },
         contentAlignment = Alignment.Center
     ) {
         when (key) {

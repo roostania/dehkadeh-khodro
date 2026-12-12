@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import ir.hamrahkhodro.carservice.domain.NumberFormatter
 import ir.hamrahkhodro.carservice.domain.ServiceEvaluation
 import ir.hamrahkhodro.carservice.domain.ServiceHealthStatus
+import ir.hamrahkhodro.carservice.ui.sound.LocalBeep
 import ir.hamrahkhodro.carservice.ui.theme.LocalCockpitPalette
 import kotlin.math.abs
 
@@ -51,6 +52,7 @@ fun ServiceStatusCard(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     val item = evaluation.item
 
     val (statusColor, statusTint) = when (evaluation.status) {
@@ -327,7 +329,7 @@ fun ServiceStatusCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Button(
-                        onClick = onRecordService,
+                        onClick = { beep(); onRecordService() },
                         modifier = Modifier
                             .weight(1.3f)
                             .height(btnHeight),
@@ -362,7 +364,7 @@ fun ServiceStatusCard(
                     }
 
                     OutlinedButton(
-                        onClick = onEditInterval,
+                        onClick = { beep(); onEditInterval() },
                         modifier = Modifier
                             .weight(1f)
                             .height(btnHeight),

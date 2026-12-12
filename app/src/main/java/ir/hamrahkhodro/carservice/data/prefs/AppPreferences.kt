@@ -18,6 +18,7 @@ data class UserSettings(
     val isDayMode: Boolean = false,
     val keepScreenOn: Boolean = true,
     val autoSortByUrgency: Boolean = true,
+    val beepOnTouch: Boolean = true,
     val orientationMode: String = OrientationModes.LANDSCAPE,
     val trialStartMillis: Long = System.currentTimeMillis(),
     val lastSeenMillis: Long = System.currentTimeMillis(),
@@ -70,6 +71,7 @@ class AppPreferences(context: Context) {
             isDayMode = prefs.getBoolean(KEY_DAY_MODE, false),
             keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true),
             autoSortByUrgency = prefs.getBoolean(KEY_AUTO_SORT, true),
+            beepOnTouch = prefs.getBoolean(KEY_BEEP_ON_TOUCH, true),
             orientationMode = prefs.getString(KEY_ORIENTATION_MODE, OrientationModes.LANDSCAPE)
                 ?: OrientationModes.LANDSCAPE,
             trialStartMillis = trialStart,
@@ -111,6 +113,11 @@ class AppPreferences(context: Context) {
         _settings.value = _settings.value.copy(autoSortByUrgency = enabled)
     }
 
+    fun setBeepOnTouch(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_BEEP_ON_TOUCH, enabled).apply()
+        _settings.value = _settings.value.copy(beepOnTouch = enabled)
+    }
+
     fun setOrientationMode(mode: String) {
         prefs.edit().putString(KEY_ORIENTATION_MODE, mode).apply()
         _settings.value = _settings.value.copy(orientationMode = mode)
@@ -144,6 +151,7 @@ class AppPreferences(context: Context) {
         private const val KEY_DAY_MODE = "is_day_mode"
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         private const val KEY_AUTO_SORT = "auto_sort_by_urgency"
+        private const val KEY_BEEP_ON_TOUCH = "beep_on_touch"
         private const val KEY_ORIENTATION_MODE = "orientation_mode"
         private const val KEY_TRIAL_START_MILLIS = "trial_start_millis"
         private const val KEY_LAST_SEEN_MILLIS = "last_seen_millis"

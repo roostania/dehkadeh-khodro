@@ -51,6 +51,7 @@ import ir.hamrahkhodro.carservice.ui.DashboardFilter
 import ir.hamrahkhodro.carservice.ui.MainUiState
 import ir.hamrahkhodro.carservice.ui.components.PagingFooterBar
 import ir.hamrahkhodro.carservice.ui.components.ServiceStatusCard
+import ir.hamrahkhodro.carservice.ui.sound.LocalBeep
 import ir.hamrahkhodro.carservice.ui.theme.LocalCockpitPalette
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
@@ -65,6 +66,7 @@ fun DashboardScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     val usePersianDigits = uiState.settings.usePersianDigits
     var selectedFilter by remember { mutableStateOf(DashboardFilter.ALL) }
     val coroutineScope = rememberCoroutineScope()
@@ -106,7 +108,7 @@ fun DashboardScreen(
                         .clip(RoundedCornerShape(14.dp))
                         .background(bannerTint)
                         .border(1.dp, bannerColor.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-                        .clickable { selectedFilter = DashboardFilter.ATTENTION }
+                        .clickable { beep(); selectedFilter = DashboardFilter.ATTENTION }
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -175,7 +177,7 @@ fun DashboardScreen(
                                 .clip(RoundedCornerShape(11.dp))
                                 .background(alertTint)
                                 .border(1.5.dp, alertColor, RoundedCornerShape(11.dp))
-                                .clickable { selectedFilter = DashboardFilter.ATTENTION }
+                                .clickable { beep(); selectedFilter = DashboardFilter.ATTENTION }
                                 .padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -210,7 +212,7 @@ fun DashboardScreen(
                                 color = if (selected) chipColor else palette.cardBorder,
                                 shape = RoundedCornerShape(11.dp)
                             )
-                            .clickable { selectedFilter = filter }
+                            .clickable { beep(); selectedFilter = filter }
                             .padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -231,7 +233,7 @@ fun DashboardScreen(
                             .clip(RoundedCornerShape(11.dp))
                             .background(palette.accentCyan.copy(alpha = 0.14f))
                             .border(1.dp, palette.accentCyan.copy(alpha = 0.6f), RoundedCornerShape(11.dp))
-                            .clickable(onClick = onOpenQuickBatch)
+                            .clickable { beep(); onOpenQuickBatch() }
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -297,7 +299,7 @@ fun DashboardScreen(
                                 color = palette.textPrimary
                             )
                             if (selectedFilter != DashboardFilter.ALL) {
-                                OutlinedButton(onClick = { selectedFilter = DashboardFilter.ALL }) {
+                                OutlinedButton(onClick = { beep(); selectedFilter = DashboardFilter.ALL }) {
                                     Text("نمایش همه سرویس‌ها")
                                 }
                             }

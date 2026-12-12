@@ -56,6 +56,7 @@ import ir.hamrahkhodro.carservice.domain.NumberFormatter
 import ir.hamrahkhodro.carservice.ui.MainUiState
 import ir.hamrahkhodro.carservice.ui.components.AutomotiveKeypadDialog
 import ir.hamrahkhodro.carservice.ui.components.ServiceIcons
+import ir.hamrahkhodro.carservice.ui.sound.LocalBeep
 import ir.hamrahkhodro.carservice.ui.theme.LocalCockpitPalette
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -66,6 +67,7 @@ fun QuickBatchServiceScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     val usePersianDigits = uiState.settings.usePersianDigits
     val vehicleOdometer = uiState.activeVehicle?.currentOdometerKm ?: 0
 
@@ -187,6 +189,7 @@ fun QuickBatchServiceScreen(
                             ) {
                                 OutlinedButton(
                                     onClick = {
+                                        beep()
                                         val oilKeys = setOf("engine_oil", "oil_filter", "air_filter", "cabin_filter")
                                         selectedIds.clear()
                                         uiState.services.filter { it.key in oilKeys }.forEach { selectedIds.add(it.id) }
@@ -202,7 +205,7 @@ fun QuickBatchServiceScreen(
 
                                 if (selectedIds.isNotEmpty()) {
                                     OutlinedButton(
-                                        onClick = { selectedIds.clear() },
+                                        onClick = { beep(); selectedIds.clear() },
                                         modifier = Modifier.height(44.dp),
                                         shape = RoundedCornerShape(12.dp),
                                         contentPadding = PaddingValues(horizontal = 12.dp)
@@ -233,6 +236,7 @@ fun QuickBatchServiceScreen(
                                 shape = RoundedCornerShape(16.dp)
                             )
                             .clickable {
+                                beep()
                                 if (isSelected) selectedIds.remove(service.id) else selectedIds.add(service.id)
                             }
                             .padding(12.dp),
@@ -288,6 +292,7 @@ fun QuickBatchServiceScreen(
             // Sticky Submit Bar at bottom (always visible, never clips!)
             Button(
                 onClick = {
+                    beep()
                     val ids = selectedIds.toList()
                     val cost = NumberFormatter.parseLongOrNull(costText) ?: 0L
                     onSubmitBatch(ids, selectedOdometer, cost, noteText)
@@ -333,13 +338,14 @@ private fun BatchOdometerSelector(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     Row(
         modifier = modifier
             .height(54.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(palette.background)
             .border(1.5.dp, palette.accentCyan.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .clickable { beep(); onClick() }
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically

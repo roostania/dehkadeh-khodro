@@ -66,6 +66,7 @@ import ir.hamrahkhodro.carservice.data.model.ServiceItem
 import ir.hamrahkhodro.carservice.data.model.Vehicle
 import ir.hamrahkhodro.carservice.domain.JalaliCalendar
 import ir.hamrahkhodro.carservice.domain.NumberFormatter
+import ir.hamrahkhodro.carservice.ui.sound.LocalBeep
 import ir.hamrahkhodro.carservice.ui.theme.LocalCockpitPalette
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -78,6 +79,7 @@ fun RecordServiceDialog(
     onConfirm: (odometerKm: Int, costToman: Long, note: String, updateOdometer: Boolean) -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     var odometerKm by remember { mutableIntStateOf(currentVehicleOdometer) }
     var showKeypad by remember { mutableStateOf(false) }
     var costText by remember { mutableStateOf("") }
@@ -169,7 +171,10 @@ fun RecordServiceDialog(
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(palette.surfaceElevated)
-                                .clickable(onClick = onDismiss),
+                                .clickable {
+                                    beep()
+                                    onDismiss()
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Rounded.Close, contentDescription = "بستن", tint = palette.textSecondary)
@@ -209,13 +214,19 @@ fun RecordServiceDialog(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(10.dp))
-                                            .clickable { updateVehicleOdometer = !updateVehicleOdometer }
+                                            .clickable {
+                                                beep()
+                                                updateVehicleOdometer = !updateVehicleOdometer
+                                            }
                                             .padding(vertical = 2.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Checkbox(
                                             checked = updateVehicleOdometer,
-                                            onCheckedChange = { updateVehicleOdometer = it }
+                                            onCheckedChange = {
+                                                beep()
+                                                updateVehicleOdometer = it
+                                            }
                                         )
                                         Text(
                                             text = "به‌روزرسانی خودکار کیلومتر خودرو در صورت بیشتر بودن",
@@ -261,7 +272,10 @@ fun RecordServiceDialog(
                                         quickNotes.forEach { preset ->
                                             FilterChip(
                                                 selected = noteText == preset,
-                                                onClick = { noteText = if (noteText == preset) "" else preset },
+                                                onClick = {
+                                                    beep()
+                                                    noteText = if (noteText == preset) "" else preset
+                                                },
                                                 label = { Text(preset, fontSize = 12.sp) }
                                             )
                                         }
@@ -308,7 +322,10 @@ fun RecordServiceDialog(
                                 quickNotes.forEach { preset ->
                                     FilterChip(
                                         selected = noteText == preset,
-                                        onClick = { noteText = if (noteText == preset) "" else preset },
+                                        onClick = {
+                                            beep()
+                                            noteText = if (noteText == preset) "" else preset
+                                        },
                                         label = { Text(preset, fontSize = 12.sp) }
                                     )
                                 }
@@ -318,12 +335,18 @@ fun RecordServiceDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .clickable { updateVehicleOdometer = !updateVehicleOdometer },
+                                    .clickable {
+                                        beep()
+                                        updateVehicleOdometer = !updateVehicleOdometer
+                                    },
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Checkbox(
                                     checked = updateVehicleOdometer,
-                                    onCheckedChange = { updateVehicleOdometer = it }
+                                    onCheckedChange = {
+                                        beep()
+                                        updateVehicleOdometer = it
+                                    }
                                 )
                                 Text(
                                     text = "به‌روزرسانی خودکار کیلومتر فعلی خودرو",
@@ -361,6 +384,7 @@ private fun RecordOdometerBox(
     onClick: () -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = "کیلومتر انجام سرویس (برای تغییر لمس کنید):",
@@ -374,7 +398,10 @@ private fun RecordOdometerBox(
                 .clip(RoundedCornerShape(14.dp))
                 .background(palette.background)
                 .border(1.5.dp, palette.accentCyan.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
-                .clickable(onClick = onClick)
+                .clickable {
+                    beep()
+                    onClick()
+                }
                 .padding(horizontal = 14.dp, vertical = if (isCompact) 10.dp else 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -422,6 +449,7 @@ private fun DialogBottomButtons(
     onConfirm: () -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -429,7 +457,10 @@ private fun DialogBottomButtons(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         OutlinedButton(
-            onClick = onDismiss,
+            onClick = {
+                beep()
+                onDismiss()
+            },
             modifier = Modifier
                 .weight(1f)
                 .height(btnHeight),
@@ -439,7 +470,10 @@ private fun DialogBottomButtons(
             Text("انصراف", style = MaterialTheme.typography.titleMedium, maxLines = 1)
         }
         Button(
-            onClick = onConfirm,
+            onClick = {
+                beep()
+                onConfirm()
+            },
             enabled = confirmEnabled,
             modifier = Modifier
                 .weight(1.6f)
@@ -468,6 +502,7 @@ fun IntervalSettingsDialog(
     onDeleteCustom: (() -> Unit)? = null
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     var intervalKm by remember { mutableIntStateOf(service.activeIntervalKm) }
     var showKeypad by remember { mutableStateOf(false) }
     val stepSmall = if (service.standardIntervalKm >= 20_000) 2000 else 500
@@ -543,7 +578,10 @@ fun IntervalSettingsDialog(
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(palette.surfaceElevated)
-                                .clickable(onClick = onDismiss),
+                                .clickable {
+                                    beep()
+                                    onDismiss()
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Rounded.Close, contentDescription = "بستن", tint = palette.textSecondary)
@@ -565,7 +603,10 @@ fun IntervalSettingsDialog(
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(palette.background)
                                 .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
-                                .clickable { showKeypad = true }
+                                .clickable {
+                                    beep()
+                                    showKeypad = true
+                                }
                                 .padding(if (isShortScreen) 10.dp else 14.dp)
                         ) {
                             Column(
@@ -623,6 +664,7 @@ fun IntervalSettingsDialog(
                         if (!service.isCustom) {
                             OutlinedButton(
                                 onClick = {
+                                    beep()
                                     intervalKm = service.standardIntervalKm
                                     onResetToStandard()
                                 },
@@ -644,7 +686,10 @@ fun IntervalSettingsDialog(
                             }
                         } else if (onDeleteCustom != null) {
                             OutlinedButton(
-                                onClick = onDeleteCustom,
+                                onClick = {
+                                    beep()
+                                    onDeleteCustom()
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(44.dp),
@@ -679,13 +724,17 @@ private fun StepperButton(
     onClick: () -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     Box(
         modifier = modifier
             .height(42.dp)
             .clip(RoundedCornerShape(11.dp))
             .background(palette.surfaceElevated)
             .border(1.dp, palette.cardBorder, RoundedCornerShape(11.dp))
-            .clickable(onClick = onClick)
+            .clickable {
+                beep()
+                onClick()
+            }
             .padding(horizontal = 2.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -707,6 +756,7 @@ fun AddCustomServiceDialog(
     onConfirm: (title: String, category: String, intervalKm: Int, iconKey: String, description: String, isCritical: Boolean) -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     var title by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(ServiceCategories.ENGINE) }
     var intervalKm by remember { mutableIntStateOf(10000) }
@@ -766,7 +816,10 @@ fun AddCustomServiceDialog(
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(palette.surfaceElevated)
-                                .clickable(onClick = onDismiss),
+                                .clickable {
+                                    beep()
+                                    onDismiss()
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Rounded.Close, contentDescription = "بستن", tint = palette.textSecondary)
@@ -799,7 +852,10 @@ fun AddCustomServiceDialog(
                             ServiceCategories.all.forEach { cat ->
                                 FilterChip(
                                     selected = category == cat,
-                                    onClick = { category = cat },
+                                    onClick = {
+                                        beep()
+                                        category = cat
+                                    },
                                     label = { Text(cat) }
                                 )
                             }
@@ -811,7 +867,10 @@ fun AddCustomServiceDialog(
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(palette.background)
                                 .border(1.dp, palette.accentCyan.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                                .clickable { showKeypad = true }
+                                .clickable {
+                                    beep()
+                                    showKeypad = true
+                                }
                                 .padding(12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -841,7 +900,10 @@ fun AddCustomServiceDialog(
                                             color = if (selected) palette.accentCyan else palette.cardBorder,
                                             shape = RoundedCornerShape(10.dp)
                                         )
-                                        .clickable { iconKey = key },
+                                        .clickable {
+                                            beep()
+                                            iconKey = key
+                                        },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -868,7 +930,13 @@ fun AddCustomServiceDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("سرویس حیاتی (نمایش هشدار جدی‌تر)", style = MaterialTheme.typography.bodyLarge)
-                            Switch(checked = isCritical, onCheckedChange = { isCritical = it })
+                            Switch(
+                                checked = isCritical,
+                                onCheckedChange = {
+                                    beep()
+                                    isCritical = it
+                                }
+                            )
                         }
                     }
 
@@ -900,6 +968,7 @@ fun VehicleSetupDialog(
     onSave: (name: String, presetId: String, plate: String, year: String, odometer: Int) -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     var name by remember { mutableStateOf(existingVehicle?.name ?: "") }
     var presetId by remember { mutableStateOf(existingVehicle?.presetId ?: "general") }
     var plate by remember { mutableStateOf(existingVehicle?.plateNumber ?: "") }
@@ -956,7 +1025,10 @@ fun VehicleSetupDialog(
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(palette.surfaceElevated)
-                                .clickable(onClick = onDismiss),
+                                .clickable {
+                                    beep()
+                                    onDismiss()
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Rounded.Close, contentDescription = "بستن", tint = palette.textSecondary)
@@ -1009,7 +1081,10 @@ fun VehicleSetupDialog(
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(palette.background)
                                 .border(1.dp, palette.accentCyan.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                                .clickable { showKeypad = true }
+                                .clickable {
+                                    beep()
+                                    showKeypad = true
+                                }
                                 .padding(12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -1036,6 +1111,7 @@ fun VehicleSetupDialog(
                                     FilterChip(
                                         selected = presetId == preset.id,
                                         onClick = {
+                                            beep()
                                             presetId = preset.id
                                             if (name.isBlank()) name = preset.titleFa.substringBefore(" (")
                                         },
@@ -1068,6 +1144,7 @@ fun DocumentReminderDialog(
     onSave: (DocumentReminder) -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     val initialDate = JalaliCalendar.fromMillis(reminder.expiryMillis ?: System.currentTimeMillis())
     var jYear by remember { mutableIntStateOf(initialDate.year) }
     var jMonth by remember { mutableIntStateOf(initialDate.month) }
@@ -1113,7 +1190,10 @@ fun DocumentReminderDialog(
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(palette.surfaceElevated)
-                                .clickable(onClick = onDismiss),
+                                .clickable {
+                                    beep()
+                                    onDismiss()
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Rounded.Close, contentDescription = "بستن", tint = palette.textSecondary)
@@ -1135,6 +1215,7 @@ fun DocumentReminderDialog(
                         ) {
                             OutlinedButton(
                                 onClick = {
+                                    beep()
                                     val d = JalaliCalendar.fromMillis(JalaliCalendar.addMonths(System.currentTimeMillis(), 6))
                                     jYear = d.year; jMonth = d.month; jDay = d.day
                                 },
@@ -1143,6 +1224,7 @@ fun DocumentReminderDialog(
                             ) { Text("۶ ماه آینده") }
                             OutlinedButton(
                                 onClick = {
+                                    beep()
                                     val d = JalaliCalendar.fromMillis(JalaliCalendar.addMonths(System.currentTimeMillis(), 12))
                                     jYear = d.year; jMonth = d.month; jDay = d.day
                                 },
@@ -1214,6 +1296,7 @@ private fun DateWheelColumn(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
@@ -1230,7 +1313,10 @@ private fun DateWheelColumn(
                 .height(34.dp)
                 .clip(RoundedCornerShape(9.dp))
                 .background(palette.surfaceElevated)
-                .clickable(onClick = onPlus),
+                .clickable {
+                    beep()
+                    onPlus()
+                },
             contentAlignment = Alignment.Center
         ) {
             Icon(Icons.Rounded.Add, contentDescription = "افزایش", tint = palette.accentCyan)
@@ -1247,7 +1333,10 @@ private fun DateWheelColumn(
                 .height(34.dp)
                 .clip(RoundedCornerShape(9.dp))
                 .background(palette.surfaceElevated)
-                .clickable(onClick = onMinus),
+                .clickable {
+                    beep()
+                    onMinus()
+                },
             contentAlignment = Alignment.Center
         ) {
             Icon(Icons.Rounded.Remove, contentDescription = "کاهش", tint = palette.textPrimary)

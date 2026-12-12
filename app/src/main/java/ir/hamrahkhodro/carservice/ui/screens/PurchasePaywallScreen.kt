@@ -49,6 +49,7 @@ import ir.hamrahkhodro.carservice.billing.LicenseEvaluation
 import ir.hamrahkhodro.carservice.billing.LicenseStatus
 import ir.hamrahkhodro.carservice.domain.NumberFormatter
 import ir.hamrahkhodro.carservice.ui.components.DehkadehKhodroLogo
+import ir.hamrahkhodro.carservice.ui.sound.LocalBeep
 import ir.hamrahkhodro.carservice.ui.theme.LocalCockpitPalette
 
 @Composable
@@ -65,6 +66,7 @@ fun PurchasePaywallScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     val isExpired = license.status == LicenseStatus.TRIAL_EXPIRED
 
     BoxWithConstraints(
@@ -129,7 +131,7 @@ fun PurchasePaywallScreen(
                                 .size(if (isShortScreen) 36.dp else 42.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(palette.surfaceElevated)
-                                .clickable(onClick = onDismiss),
+                                .clickable { beep(); onDismiss() },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Rounded.Close, contentDescription = "بستن", tint = palette.textSecondary)
@@ -281,6 +283,7 @@ private fun PurchaseActionBox(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
 
     Column(
         modifier = modifier
@@ -321,7 +324,7 @@ private fun PurchaseActionBox(
         }
 
         Button(
-            onClick = onPurchasePro,
+            onClick = { beep(); onPurchasePro() },
             enabled = !billingState.isBusy,
             modifier = Modifier
                 .fillMaxWidth()
@@ -346,7 +349,7 @@ private fun PurchaseActionBox(
 
         if (billingState.isBazaarTrialAvailable) {
             OutlinedButton(
-                onClick = onStartBazaarTrial,
+                onClick = { beep(); onStartBazaarTrial() },
                 enabled = !billingState.isBusy,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -364,7 +367,7 @@ private fun PurchaseActionBox(
         }
 
         OutlinedButton(
-            onClick = onRestorePurchases,
+            onClick = { beep(); onRestorePurchases() },
             enabled = !billingState.isBusy,
             modifier = Modifier
                 .fillMaxWidth()
@@ -379,7 +382,7 @@ private fun PurchaseActionBox(
 
         if (!billingState.isBazaarInstalled) {
             OutlinedButton(
-                onClick = onInstallBazaar,
+                onClick = { beep(); onInstallBazaar() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(if (isCompact) 36.dp else 42.dp),

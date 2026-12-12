@@ -81,6 +81,7 @@ import ir.hamrahkhodro.carservice.domain.NumberFormatter
 import ir.hamrahkhodro.carservice.ui.MainUiState
 import ir.hamrahkhodro.carservice.ui.components.DehkadehKhodroLogo
 import ir.hamrahkhodro.carservice.ui.components.ServiceIcons
+import ir.hamrahkhodro.carservice.ui.sound.LocalBeep
 import ir.hamrahkhodro.carservice.ui.theme.LocalCockpitPalette
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.ShoppingBag
@@ -110,6 +111,7 @@ fun ToolsAndHistoryScreen(
     onSetDayMode: (Boolean) -> Unit,
     onSetKeepScreenOn: (Boolean) -> Unit,
     onSetAutoSort: (Boolean) -> Unit,
+    onSetBeepOnTouch: (Boolean) -> Unit,
     onSetOrientationMode: (String) -> Unit,
     onOpenPurchaseGate: () -> Unit,
     onRestoreBazaar: () -> Unit,
@@ -120,6 +122,7 @@ fun ToolsAndHistoryScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     var activeSubTab by remember { mutableStateOf(ToolsSubTab.DOCUMENTS) }
 
     Column(
@@ -139,7 +142,7 @@ fun ToolsAndHistoryScreen(
                             color = if (selected) palette.accentCyan else palette.cardBorder,
                             shape = RoundedCornerShape(12.dp)
                         )
-                        .clickable { activeSubTab = tab }
+                        .clickable { beep(); activeSubTab = tab }
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -190,6 +193,7 @@ fun ToolsAndHistoryScreen(
                     onSetDayMode = onSetDayMode,
                     onSetKeepScreenOn = onSetKeepScreenOn,
                     onSetAutoSort = onSetAutoSort,
+                    onSetBeepOnTouch = onSetBeepOnTouch,
                     onSetOrientationMode = onSetOrientationMode,
                     onOpenPurchaseGate = onOpenPurchaseGate,
                     onRestoreBazaar = onRestoreBazaar,
@@ -210,6 +214,7 @@ private fun DocumentsTab(
     onEditReminder: (DocumentReminder) -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val cols = if (maxWidth >= 600.dp) 2 else 1
         LazyVerticalGrid(
@@ -283,7 +288,7 @@ private fun DocumentsTab(
                         }
 
                         Button(
-                            onClick = { onEditReminder(rem) },
+                            onClick = { beep(); onEditReminder(rem) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(46.dp),
@@ -313,6 +318,7 @@ private fun HistoryTab(
     onDeleteRecord: (ServiceRecord) -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -397,7 +403,7 @@ private fun HistoryTab(
                                     Text(details, style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
                                 }
                             }
-                            IconButton(onClick = { onDeleteRecord(rec) }) {
+                            IconButton(onClick = { beep(); onDeleteRecord(rec) }) {
                                 Icon(Icons.Rounded.Delete, contentDescription = "حذف", tint = palette.statusOverdue)
                             }
                         }
@@ -416,6 +422,7 @@ private fun ChecklistTab(
     onReset: () -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     val usePersianDigits = uiState.settings.usePersianDigits
     val doneCount = uiState.checklist.count { it.isChecked }
 
@@ -434,7 +441,7 @@ private fun ChecklistTab(
                 color = palette.accentCyan,
                 modifier = Modifier.align(Alignment.CenterVertically)
             )
-            OutlinedButton(onClick = onReset, shape = RoundedCornerShape(12.dp)) {
+            OutlinedButton(onClick = { beep(); onReset() }, shape = RoundedCornerShape(12.dp)) {
                 Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("شروع مجدد چک‌لیست")
@@ -460,7 +467,7 @@ private fun ChecklistTab(
                                 if (item.isChecked) palette.statusOk else palette.cardBorder,
                                 RoundedCornerShape(16.dp)
                             )
-                            .clickable { onToggle(item.id, !item.isChecked) }
+                            .clickable { beep(); onToggle(item.id, !item.isChecked) }
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -485,6 +492,7 @@ private fun ChecklistTab(
 @Composable
 private fun WarningLightsTab() {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val cols = if (maxWidth >= 620.dp) 2 else 1
         LazyVerticalGrid(
@@ -570,6 +578,7 @@ private fun VehiclesAndSettingsTab(
     onSetDayMode: (Boolean) -> Unit,
     onSetKeepScreenOn: (Boolean) -> Unit,
     onSetAutoSort: (Boolean) -> Unit,
+    onSetBeepOnTouch: (Boolean) -> Unit,
     onSetOrientationMode: (String) -> Unit,
     onOpenPurchaseGate: () -> Unit,
     onRestoreBazaar: () -> Unit,
@@ -579,6 +588,7 @@ private fun VehiclesAndSettingsTab(
     onImportBackup: () -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     val context = LocalContext.current
     val usePersianDigits = uiState.settings.usePersianDigits
 
@@ -601,7 +611,7 @@ private fun VehiclesAndSettingsTab(
                 modifier = Modifier.align(Alignment.CenterVertically)
             )
             Button(
-                onClick = onAddVehicle,
+                onClick = { beep(); onAddVehicle() },
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.accentCyan,
@@ -627,7 +637,7 @@ private fun VehiclesAndSettingsTab(
                             if (isActive) palette.accentCyan else palette.cardBorder,
                             RoundedCornerShape(16.dp)
                         )
-                        .clickable { onSelectVehicle(vehicle.id) }
+                        .clickable { beep(); onSelectVehicle(vehicle.id) }
                         .padding(14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -664,11 +674,11 @@ private fun VehiclesAndSettingsTab(
                         )
                     }
                     Row {
-                        IconButton(onClick = { onEditVehicle(vehicle) }) {
+                        IconButton(onClick = { beep(); onEditVehicle(vehicle) }) {
                             Icon(Icons.Rounded.Edit, contentDescription = "ویرایش", tint = palette.accentCyan)
                         }
                         if (uiState.vehicles.size > 1) {
-                            IconButton(onClick = { onDeleteVehicle(vehicle) }) {
+                            IconButton(onClick = { beep(); onDeleteVehicle(vehicle) }) {
                                 Icon(Icons.Rounded.Delete, contentDescription = "حذف", tint = palette.statusOverdue)
                             }
                         }
@@ -712,6 +722,12 @@ private fun VehiclesAndSettingsTab(
                     checked = uiState.settings.autoSortByUrgency,
                     onCheckedChange = onSetAutoSort
                 )
+                SettingSwitchRow(
+                    title = "صدای بوق هنگام لمس دکمه‌ها",
+                    subtitle = "پخش صدای بوق کوتاه برای تأیید لمس دکمه‌ها روی ضبط خودرو",
+                    checked = uiState.settings.beepOnTouch,
+                    onCheckedChange = onSetBeepOnTouch
+                )
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -731,7 +747,7 @@ private fun VehiclesAndSettingsTab(
                         orientations.forEach { (mode, label) ->
                             FilterChip(
                                 selected = uiState.settings.orientationMode == mode,
-                                onClick = { onSetOrientationMode(mode) },
+                                onClick = { beep(); onSetOrientationMode(mode) },
                                 label = { Text(label) }
                             )
                         }
@@ -773,7 +789,7 @@ private fun VehiclesAndSettingsTab(
                 ) {
                     if (lic.status != LicenseStatus.PRO_PURCHASED) {
                         Button(
-                            onClick = onOpenPurchaseGate,
+                            onClick = { beep(); onOpenPurchaseGate() },
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = palette.accentCyan,
@@ -787,7 +803,7 @@ private fun VehiclesAndSettingsTab(
                     }
 
                     OutlinedButton(
-                        onClick = onRestoreBazaar,
+                        onClick = { beep(); onRestoreBazaar() },
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -797,13 +813,13 @@ private fun VehiclesAndSettingsTab(
 
                     if (BuildConfig.DEBUG) {
                         OutlinedButton(
-                            onClick = onDebugExpireTrial,
+                            onClick = { beep(); onDebugExpireTrial() },
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Text("تست دیباگ: پایان ۶۰ روز")
                         }
                         OutlinedButton(
-                            onClick = onDebugResetTrial,
+                            onClick = { beep(); onDebugResetTrial() },
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Text("تست دیباگ: ریست دوره رایگان")
@@ -898,6 +914,7 @@ private fun VehiclesAndSettingsTab(
                             .clip(RoundedCornerShape(10.dp))
                             .background(palette.accentCyan.copy(alpha = 0.14f))
                             .clickable {
+                                beep()
                                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://villagemeg.ir"))
                                 context.startActivity(intent)
                             }
@@ -931,8 +948,9 @@ private fun BackupActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val beep = LocalBeep.current
     OutlinedButton(
-        onClick = onClick,
+        onClick = { beep(); onClick() },
         modifier = modifier.height(50.dp),
         shape = RoundedCornerShape(14.dp),
         contentPadding = PaddingValues(horizontal = 12.dp)
@@ -951,11 +969,12 @@ private fun SettingSwitchRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable { onCheckedChange(!checked) }
+            .clickable { beep(); onCheckedChange(!checked) }
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -964,6 +983,6 @@ private fun SettingSwitchRow(
             Text(title, style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = { beep(); onCheckedChange(it) })
     }
 }

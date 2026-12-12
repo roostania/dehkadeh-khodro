@@ -62,6 +62,7 @@ import ir.hamrahkhodro.carservice.domain.NumberFormatter
 import ir.hamrahkhodro.carservice.ui.MainUiState
 import ir.hamrahkhodro.carservice.ui.components.PagingFooterBar
 import ir.hamrahkhodro.carservice.ui.components.ServiceIcons
+import ir.hamrahkhodro.carservice.ui.sound.LocalBeep
 import ir.hamrahkhodro.carservice.ui.theme.LocalCockpitPalette
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
@@ -79,6 +80,7 @@ fun StandardsScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     val usePersianDigits = uiState.settings.usePersianDigits
     val coroutineScope = rememberCoroutineScope()
 
@@ -105,6 +107,7 @@ fun StandardsScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        beep()
                         onResetAllToStandard()
                         showResetAllConfirm = false
                     },
@@ -114,7 +117,7 @@ fun StandardsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showResetAllConfirm = false }) {
+                TextButton(onClick = { beep(); showResetAllConfirm = false }) {
                     Text("انصراف")
                 }
             }
@@ -144,7 +147,7 @@ fun StandardsScreen(
 
                 item {
                     Button(
-                        onClick = onOpenAddCustomService,
+                        onClick = { beep(); onOpenAddCustomService() },
                         modifier = Modifier.height(38.dp),
                         shape = RoundedCornerShape(11.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp),
@@ -162,7 +165,7 @@ fun StandardsScreen(
                 if (customizedCount > 0) {
                     item {
                         OutlinedButton(
-                            onClick = { showResetAllConfirm = true },
+                            onClick = { beep(); showResetAllConfirm = true },
                             modifier = Modifier.height(38.dp),
                             shape = RoundedCornerShape(11.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp)
@@ -287,6 +290,7 @@ private fun CategoryFilterChip(
     onClick: () -> Unit
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     Box(
         modifier = Modifier
             .height(38.dp)
@@ -297,7 +301,7 @@ private fun CategoryFilterChip(
                 color = if (selected) palette.accentCyan else palette.cardBorder,
                 shape = RoundedCornerShape(11.dp)
             )
-            .clickable(onClick = onClick)
+            .clickable { beep(); onClick() }
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -322,6 +326,7 @@ private fun StandardIntervalCard(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalCockpitPalette.current
+    val beep = LocalBeep.current
     val isModified = !service.isCustom && service.activeIntervalKm != service.standardIntervalKm
     val step = if (service.standardIntervalKm >= 20_000) 2000 else 500
 
@@ -400,7 +405,7 @@ private fun StandardIntervalCard(
                             .clip(RoundedCornerShape(9.dp))
                             .background(palette.surfaceElevated)
                             .border(1.dp, palette.cardBorder, RoundedCornerShape(9.dp))
-                            .clickable { onStepChange(-step) },
+                            .clickable { beep(); onStepChange(-step) },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Rounded.Remove, contentDescription = "کاهش", tint = palette.textPrimary, modifier = Modifier.size(17.dp))
@@ -413,7 +418,7 @@ private fun StandardIntervalCard(
                             .clip(RoundedCornerShape(9.dp))
                             .background(palette.background)
                             .border(1.dp, palette.accentCyan.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
-                            .clickable(onClick = onOpenKeypad)
+                            .clickable { beep(); onOpenKeypad() }
                             .padding(horizontal = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -444,7 +449,7 @@ private fun StandardIntervalCard(
                             .clip(RoundedCornerShape(9.dp))
                             .background(palette.surfaceElevated)
                             .border(1.dp, palette.cardBorder, RoundedCornerShape(9.dp))
-                            .clickable { onStepChange(+step) },
+                            .clickable { beep(); onStepChange(+step) },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = "افزایش", tint = palette.accentCyan, modifier = Modifier.size(17.dp))
@@ -453,7 +458,7 @@ private fun StandardIntervalCard(
 
                 if (!service.isCustom) {
                     OutlinedButton(
-                        onClick = onResetSingle,
+                        onClick = { beep(); onResetSingle() },
                         enabled = isModified,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -477,7 +482,7 @@ private fun StandardIntervalCard(
                     }
                 } else {
                     OutlinedButton(
-                        onClick = onDeleteCustom,
+                        onClick = { beep(); onDeleteCustom() },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(if (isUltraShort) 32.dp else 40.dp),
