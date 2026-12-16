@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimal vertical left dock bar inside icon -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M34,26 L46,26 A4,4 0 0,1 50,30 L50,78 A4,4 0 0,1 46,82 L34,82 A4,4 0 0,1 30,78 L30,30 A4,4 0 0,1 34,26 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M62,42 L78,54 L62,66 Z" />
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M37,38 L43,38 L43,40 L37,40 Z M37,53 L43,53 L43,55 L37,55 Z M37,68 L43,68 L43,70 L37,70 Z" />
+</vector>
