@@ -4,6 +4,6 @@
     <string name="notification_listener_label">همگام‌سازی وضعیت پخش رسانه</string>
     <string name="notif_channel_name">سرویس نوار کنترل کناری</string>
     <string name="notif_title">نوار کنترل کناری فعال است</string>
-    <string name="notif_text">کنترل صدا و موسیقی همیشه در سمت چپ صفحه آماده است</string>
+    <string name="notif_text">کنترل صدا و موسیقی همیشه در لبه صفحه آماده است</string>
     <string name="notif_action_stop">توقف</string>
 </resources>

@@ -1,6 +1,7 @@
 package ir.hamrahkhodro.sidemediabar.media
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VolumeCalculatorTest {
@@ -28,6 +29,16 @@ class VolumeCalculatorTest {
     }
 
     @Test
+    fun computeSoftwareGainDb_scalesSmoothlyAndMutesToMinus96() {
+        assertEquals(0f, VolumeCalculator.computeSoftwareGainDb(step = 15, maxSteps = 15, isMuted = false), 0.0001f)
+        assertEquals(-96f, VolumeCalculator.computeSoftwareGainDb(step = 10, maxSteps = 15, isMuted = true), 0.0001f)
+        assertEquals(-96f, VolumeCalculator.computeSoftwareGainDb(step = 0, maxSteps = 15, isMuted = false), 0.0001f)
+
+        val midGain = VolumeCalculator.computeSoftwareGainDb(step = 7, maxSteps = 15, isMuted = false)
+        assertTrue(midGain < -5f && midGain > -20f)
+    }
+
+    @Test
     fun clampPreferences_enforcesValidBounds() {
         assertEquals(VolumeCalculator.MIN_BAR_WIDTH_DP, VolumeCalculator.clampBarWidthDp(20))
         assertEquals(VolumeCalculator.MAX_BAR_WIDTH_DP, VolumeCalculator.clampBarWidthDp(120))
@@ -36,5 +47,9 @@ class VolumeCalculatorTest {
         assertEquals(VolumeCalculator.MIN_ALPHA_PERCENT, VolumeCalculator.clampAlphaPercent(10))
         assertEquals(VolumeCalculator.MAX_ALPHA_PERCENT, VolumeCalculator.clampAlphaPercent(150))
         assertEquals(92, VolumeCalculator.clampAlphaPercent(92))
+
+        assertEquals(VolumeCalculator.MIN_AUTO_HIDE_DELAY_SEC, VolumeCalculator.clampAutoHideDelaySeconds(0))
+        assertEquals(VolumeCalculator.MAX_AUTO_HIDE_DELAY_SEC, VolumeCalculator.clampAutoHideDelaySeconds(60))
+        assertEquals(5, VolumeCalculator.clampAutoHideDelaySeconds(5))
     }
 }

@@ -20,14 +20,15 @@ import android.widget.LinearLayout
 import androidx.annotation.DrawableRes
 import ir.hamrahkhodro.sidemediabar.R
 import ir.hamrahkhodro.sidemediabar.media.DockControlState
+import ir.hamrahkhodro.sidemediabar.model.DockPosition
 import ir.hamrahkhodro.sidemediabar.model.DockSettings
 import kotlin.math.roundToInt
 
 /**
- * Minimal, lightweight View-based left-edge dock rendered inside [android.view.WindowManager].
+ * Minimal, lightweight View-based dock rendered inside [android.view.WindowManager].
  *
- * Uses standard Android Views rather than Compose inside the background service to keep memory
- * overhead minimal and boot startup instantaneous on car head units.
+ * Supports all 4 screen edges (Left/Right vertical, Top/Bottom horizontal) and an optional
+ * auto-hide collapsed handle state that keeps the rest of the display completely unobstructed.
  */
 @SuppressLint("ViewConstructor")
 class OverlayDockView(
@@ -37,12 +38,17 @@ class OverlayDockView(
     private val onMuteToggle: () -> Unit,
     private val onPrevious: () -> Unit,
     private val onPlayPause: () -> Unit,
-    private val onNext: () -> Unit
+    private val onNext: () -> Unit,
+    private val onExpandFromHandle: () -> Unit,
+    private val onInteraction: () -> Unit
 ) : FrameLayout(context) {
 
     private val dockContainer: LinearLayout
+    private val dividerView: View
     private val volumeLevelTrack: FrameLayout
     private val volumeLevelFill: View
+    private val handleView: FrameLayout
+    private val handleGrip: View
 
     private val btnVolumeUp: ImageButton
     private val btnMute: ImageButton
@@ -54,9 +60,10 @@ class OverlayDockView(
     private val repeatHandler = Handler(Looper.getMainLooper())
     private var currentSettings = DockSettings()
     private var currentControlState = DockControlState()
+    private var isCollapsed = false
 
     init {
-        // Always stay physically anchored left-to-right regardless of system RTL locale
+        // Keep physical left/right layout coordinates predictable regardless of RTL locale
         layoutDirection = LAYOUT_DIRECTION_LTR
         clipChildren = false
         clipToPadding = false
@@ -81,92 +88,214 @@ class OverlayDockView(
         attachSimpleTap(btnPlayPause, onPlayPause)
         attachSimpleTap(btnNext, onNext)
 
-        val divider = View(context).apply {
+        dividerView = View(context).apply {
             setBackgroundColor(COLOR_DIVIDER)
-            layoutParams = LinearLayout.LayoutParams(dp(20), dp(1)).apply {
-                topMargin = dp(6)
-                bottomMargin = dp(6)
-                gravity = Gravity.CENTER_HORIZONTAL
-            }
         }
 
         dockContainer.addView(btnVolumeUp)
         dockContainer.addView(btnMute)
         dockContainer.addView(btnVolumeDown)
-        dockContainer.addView(divider)
+        dockContainer.addView(dividerView)
         dockContainer.addView(btnPrevious)
         dockContainer.addView(btnPlayPause)
         dockContainer.addView(btnNext)
 
-        // Slim hairline vertical volume indicator along the right edge of the dock
         volumeLevelTrack = FrameLayout(context).apply {
             setBackgroundColor(Color.TRANSPARENT)
         }
         volumeLevelFill = View(context).apply {
             setBackgroundColor(COLOR_ACCENT_CYAN)
         }
-        volumeLevelTrack.addView(
-            volumeLevelFill,
-            LayoutParams(dp(2), 0, Gravity.BOTTOM or Gravity.END)
-        )
+        volumeLevelTrack.addView(volumeLevelFill, LayoutParams(dp(2), 0))
+
+        // Slim collapsed edge handle shown when auto-hide collapses the dock
+        handleView = FrameLayout(context).apply {
+            visibility = View.GONE
+            isClickable = true
+            isFocusable = false
+            setOnClickListener { view ->
+                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                onExpandFromHandle()
+            }
+        }
+        handleGrip = View(context)
+        handleView.addView(handleGrip, LayoutParams(dp(3), dp(36), Gravity.CENTER))
 
         addView(
             dockContainer,
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER)
         )
-        addView(
-            volumeLevelTrack,
-            LayoutParams(dp(2), LayoutParams.MATCH_PARENT, Gravity.END)
-        )
+        addView(volumeLevelTrack, LayoutParams(dp(2), LayoutParams.MATCH_PARENT))
+        addView(handleView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
-        applySettings(currentSettings)
+        applyState(currentSettings, collapsed = false)
         applyControlState(currentControlState)
     }
 
-    fun applySettings(settings: DockSettings) {
+    fun applyState(settings: DockSettings, collapsed: Boolean) {
         currentSettings = settings
+        isCollapsed = collapsed
+
+        if (collapsed) {
+            dockContainer.visibility = View.GONE
+            volumeLevelTrack.visibility = View.GONE
+            handleView.visibility = View.VISIBLE
+            applyCollapsedHandleStyle(settings)
+            return
+        }
+
+        handleView.visibility = View.GONE
+        dockContainer.visibility = View.VISIBLE
+        volumeLevelTrack.visibility = View.VISIBLE
+
+        applyExpandedBackground(settings)
+        applyExpandedLayout(settings)
+        applyControlState(currentControlState)
+    }
+
+    private fun applyCollapsedHandleStyle(settings: DockSettings) {
+        val alphaInt = ((settings.backgroundAlphaPercent / 100f) * 230f).roundToInt().coerceIn(110, 235)
+        val bgColor = Color.argb(alphaInt, 12, 16, 24)
+        val borderColor = Color.argb(72, 255, 255, 255)
+        val radius = dpF(12)
+
+        background = buildDirectionalBackground(
+            position = settings.position,
+            bgColor = bgColor,
+            borderColor = borderColor,
+            cornerRadius = radius
+        )
+
+        val gripLp = if (settings.position.isHorizontal) {
+            LayoutParams(dp(36), dp(3), Gravity.CENTER)
+        } else {
+            LayoutParams(dp(3), dp(36), Gravity.CENTER)
+        }
+        handleGrip.layoutParams = gripLp
+        handleGrip.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(COLOR_ACCENT_CYAN)
+            cornerRadius = dpF(2)
+        }
+    }
+
+    private fun applyExpandedBackground(settings: DockSettings) {
         val alphaInt = ((settings.backgroundAlphaPercent / 100f) * 255f).roundToInt().coerceIn(0, 255)
         val bgColor = Color.argb(alphaInt, 12, 16, 24)
         val borderColor = Color.argb(46, 255, 255, 255)
-
         val cornerRadius = if (settings.fullHeight) 0f else dpF(18)
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            setColor(bgColor)
-            setStroke(dp(1), borderColor)
-            cornerRadii = floatArrayOf(
+
+        background = buildDirectionalBackground(
+            position = settings.position,
+            bgColor = bgColor,
+            borderColor = borderColor,
+            cornerRadius = cornerRadius
+        )
+    }
+
+    private fun buildDirectionalBackground(
+        position: DockPosition,
+        bgColor: Int,
+        borderColor: Int,
+        cornerRadius: Float
+    ): GradientDrawable {
+        val radii = when (position) {
+            DockPosition.LEFT -> floatArrayOf(
                 0f, 0f,
                 cornerRadius, cornerRadius,
                 cornerRadius, cornerRadius,
                 0f, 0f
             )
+            DockPosition.RIGHT -> floatArrayOf(
+                cornerRadius, cornerRadius,
+                0f, 0f,
+                0f, 0f,
+                cornerRadius, cornerRadius
+            )
+            DockPosition.TOP -> floatArrayOf(
+                0f, 0f,
+                0f, 0f,
+                cornerRadius, cornerRadius,
+                cornerRadius, cornerRadius
+            )
+            DockPosition.BOTTOM -> floatArrayOf(
+                cornerRadius, cornerRadius,
+                cornerRadius, cornerRadius,
+                0f, 0f,
+                0f, 0f
+            )
+        }
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(bgColor)
+            setStroke(dp(1), borderColor)
+            cornerRadii = radii
+        }
+    }
+
+    private fun applyExpandedLayout(settings: DockSettings) {
+        val isHorizontal = settings.position.isHorizontal
+        dockContainer.orientation = if (isHorizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+
+        dockContainer.layoutParams = if (isHorizontal) {
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT, Gravity.CENTER)
+        } else {
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER)
         }
 
-        val verticalPadding = if (settings.fullHeight) dp(10) else dp(12)
-        dockContainer.setPadding(dp(2), verticalPadding, dp(3), verticalPadding)
-
-        // Size buttons cleanly to fit compact car head unit screens as well as tall phones
-        val screenHeightPx = resources.displayMetrics.heightPixels
-        val availableButtonHeight = ((screenHeightPx - dp(48)) / 7f).roundToInt().coerceIn(dp(36), dp(52))
-        val buttonWidth = LayoutParams.MATCH_PARENT
-
-        listOf(btnVolumeUp, btnMute, btnVolumeDown, btnPrevious, btnPlayPause, btnNext).forEach { btn ->
-            btn.layoutParams = LinearLayout.LayoutParams(buttonWidth, availableButtonHeight).apply {
-                topMargin = dp(2)
-                bottomMargin = dp(2)
+        val edgePad = if (settings.fullHeight) dp(10) else dp(12)
+        if (isHorizontal) {
+            dockContainer.setPadding(edgePad, dp(2), edgePad, dp(2))
+            dividerView.layoutParams = LinearLayout.LayoutParams(dp(1), dp(20)).apply {
+                leftMargin = dp(6)
+                rightMargin = dp(6)
+                gravity = Gravity.CENTER_VERTICAL
             }
+        } else {
+            dockContainer.setPadding(dp(2), edgePad, dp(2), edgePad)
+            dividerView.layoutParams = LinearLayout.LayoutParams(dp(20), dp(1)).apply {
+                topMargin = dp(6)
+                bottomMargin = dp(6)
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+        }
+
+        val metrics = resources.displayMetrics
+        val buttons = listOf(btnVolumeUp, btnMute, btnVolumeDown, btnPrevious, btnPlayPause, btnNext)
+        if (isHorizontal) {
+            val buttonWidth = ((metrics.widthPixels - dp(48)) / 7f).roundToInt().coerceIn(dp(40), dp(58))
+            buttons.forEach { btn ->
+                btn.layoutParams = LinearLayout.LayoutParams(buttonWidth, LayoutParams.MATCH_PARENT).apply {
+                    leftMargin = dp(2)
+                    rightMargin = dp(2)
+                }
+            }
+        } else {
+            val buttonHeight = ((metrics.heightPixels - dp(48)) / 7f).roundToInt().coerceIn(dp(36), dp(52))
+            buttons.forEach { btn ->
+                btn.layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, buttonHeight).apply {
+                    topMargin = dp(2)
+                    bottomMargin = dp(2)
+                }
+            }
+        }
+
+        volumeLevelTrack.layoutParams = when (settings.position) {
+            DockPosition.LEFT -> LayoutParams(dp(2), LayoutParams.MATCH_PARENT, Gravity.RIGHT)
+            DockPosition.RIGHT -> LayoutParams(dp(2), LayoutParams.MATCH_PARENT, Gravity.LEFT)
+            DockPosition.TOP -> LayoutParams(LayoutParams.MATCH_PARENT, dp(2), Gravity.BOTTOM)
+            DockPosition.BOTTOM -> LayoutParams(LayoutParams.MATCH_PARENT, dp(2), Gravity.TOP)
         }
     }
 
     fun applyControlState(state: DockControlState) {
         currentControlState = state
+        if (isCollapsed) return
 
-        // Play / Pause icon
         btnPlayPause.setImageResource(
             if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play
         )
 
-        // Mute icon & subtle tint
         if (state.isMuted) {
             btnMute.setImageResource(R.drawable.ic_volume_off)
             btnMute.imageTintList = ColorStateList.valueOf(COLOR_MUTED_RED)
@@ -183,26 +312,28 @@ class OverlayDockView(
             )
         }
 
-        // Update ultra-minimal 2dp edge volume level strip
         volumeLevelTrack.post {
-            val trackHeight = volumeLevelTrack.height
-            if (trackHeight > 0) {
-                val targetHeight = if (state.isMuted) {
-                    dp(10)
-                } else {
-                    (trackHeight * state.volumeFraction).roundToInt().coerceAtLeast(
-                        if (state.currentVolume > 0) dp(4) else 0
-                    )
-                }
-                val lp = volumeLevelFill.layoutParams as LayoutParams
-                if (lp.height != targetHeight) {
-                    lp.height = targetHeight
-                    volumeLevelFill.layoutParams = lp
-                }
-                volumeLevelFill.setBackgroundColor(
-                    if (state.isMuted) COLOR_MUTED_RED else COLOR_ACCENT_CYAN
+            val isHorizontal = currentSettings.position.isHorizontal
+            val trackSpan = if (isHorizontal) volumeLevelTrack.width else volumeLevelTrack.height
+            if (trackSpan <= 0) return@post
+
+            val targetSpan = if (state.isMuted) {
+                dp(10)
+            } else {
+                (trackSpan * state.volumeFraction).roundToInt().coerceAtLeast(
+                    if (state.currentVolume > 0) dp(4) else 0
                 )
             }
+
+            val fillLp = if (isHorizontal) {
+                LayoutParams(targetSpan, dp(2), Gravity.LEFT)
+            } else {
+                LayoutParams(dp(2), targetSpan, Gravity.BOTTOM)
+            }
+            volumeLevelFill.layoutParams = fillLp
+            volumeLevelFill.setBackgroundColor(
+                if (state.isMuted) COLOR_MUTED_RED else COLOR_ACCENT_CYAN
+            )
         }
     }
 
@@ -251,11 +382,15 @@ class OverlayDockView(
     private fun attachSimpleTap(button: ImageButton, action: () -> Unit) {
         button.setOnClickListener { view ->
             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            onInteraction()
             action()
         }
         button.setOnTouchListener { view, event ->
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> animatePress(view, pressed = true)
+                MotionEvent.ACTION_DOWN -> {
+                    onInteraction()
+                    animatePress(view, pressed = true)
+                }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> animatePress(view, pressed = false)
             }
             false
@@ -272,9 +407,11 @@ class OverlayDockView(
                     view.isPressed = true
                     animatePress(view, pressed = true)
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onInteraction()
                     action()
                     val runnable = object : Runnable {
                         override fun run() {
+                            onInteraction()
                             action()
                             repeatHandler.postDelayed(this, REPEAT_INTERVAL_MS)
                         }

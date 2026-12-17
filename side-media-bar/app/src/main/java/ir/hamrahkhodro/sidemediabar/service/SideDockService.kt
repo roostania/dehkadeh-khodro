@@ -1,5 +1,6 @@
 package ir.hamrahkhodro.sidemediabar.service
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,7 +12,9 @@ import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
@@ -20,8 +23,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import ir.hamrahkhodro.sidemediabar.R
 import ir.hamrahkhodro.sidemediabar.media.MediaControlManager
+import ir.hamrahkhodro.sidemediabar.model.DockPosition
 import ir.hamrahkhodro.sidemediabar.model.DockPreferences
 import ir.hamrahkhodro.sidemediabar.model.DockSettings
+import ir.hamrahkhodro.sidemediabar.model.VolumeControlMode
 import ir.hamrahkhodro.sidemediabar.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +39,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Foreground service hosting the persistent left-edge [OverlayDockView] via [WindowManager].
+ * Foreground service hosting the persistent [OverlayDockView] via [WindowManager].
  */
 class SideDockService : Service() {
 
@@ -43,7 +48,18 @@ class SideDockService : Service() {
     private lateinit var mediaControlManager: MediaControlManager
 
     private var dockView: OverlayDockView? = null
-    private var layoutParams: WindowManager.LayoutParams? = null
+    private var isCollapsed = false
+    private var lastVolumeMode: VolumeControlMode? = null
+
+    private val autoHideHandler = Handler(Looper.getMainLooper())
+    private val autoHideRunnable = Runnable {
+        val current = preferences.readSettings()
+        if (current.autoHideEnabled && !isCollapsed) {
+            isCollapsed = true
+            updateOverlayLayout(current)
+        }
+    }
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
@@ -60,8 +76,11 @@ class SideDockService : Service() {
             return
         }
 
+        val initialSettings = preferences.readSettings()
+        lastVolumeMode = initialSettings.volumeControlMode
         mediaControlManager.start()
-        attachOverlay(preferences.readSettings())
+        attachOverlay(initialSettings)
+        scheduleAutoHideIfNeeded(initialSettings)
         observeState()
         _isRunning.value = true
     }
@@ -89,6 +108,7 @@ class SideDockService : Service() {
 
     override fun onDestroy() {
         _isRunning.value = false
+        autoHideHandler.removeCallbacks(autoHideRunnable)
         serviceScope.cancel()
         if (::mediaControlManager.isInitialized) {
             mediaControlManager.stop()
@@ -98,7 +118,6 @@ class SideDockService : Service() {
             runCatching { windowManager.removeViewImmediate(view) }
         }
         dockView = null
-        layoutParams = null
         super.onDestroy()
     }
 
@@ -111,6 +130,16 @@ class SideDockService : Service() {
                     stopSelf()
                     return@collect
                 }
+                if (lastVolumeMode != settings.volumeControlMode) {
+                    lastVolumeMode = settings.volumeControlMode
+                    mediaControlManager.onVolumeModeChanged(settings.volumeControlMode)
+                }
+                if (!settings.autoHideEnabled) {
+                    isCollapsed = false
+                    autoHideHandler.removeCallbacks(autoHideRunnable)
+                } else {
+                    scheduleAutoHideIfNeeded(settings)
+                }
                 updateOverlayLayout(settings)
             }
         }
@@ -122,7 +151,7 @@ class SideDockService : Service() {
     }
 
     private fun attachOverlay(settings: DockSettings) {
-        val params = buildLayoutParams(settings)
+        val params = buildLayoutParams(settings, collapsed = false)
         val view = OverlayDockView(
             context = this,
             onVolumeUp = {
@@ -136,41 +165,81 @@ class SideDockService : Service() {
             },
             onPrevious = { mediaControlManager.skipPrevious() },
             onPlayPause = { mediaControlManager.playPause() },
-            onNext = { mediaControlManager.skipNext() }
+            onNext = { mediaControlManager.skipNext() },
+            onExpandFromHandle = {
+                isCollapsed = false
+                val current = preferences.readSettings()
+                updateOverlayLayout(current)
+                scheduleAutoHideIfNeeded(current)
+            },
+            onInteraction = {
+                scheduleAutoHideIfNeeded(preferences.readSettings())
+            }
         ).apply {
-            applySettings(settings)
+            applyState(settings, collapsed = false)
             applyControlState(mediaControlManager.state.value)
         }
 
-        layoutParams = params
         dockView = view
         windowManager.addView(view, params)
     }
 
+    private fun scheduleAutoHideIfNeeded(settings: DockSettings) {
+        autoHideHandler.removeCallbacks(autoHideRunnable)
+        if (settings.autoHideEnabled && !isCollapsed) {
+            autoHideHandler.postDelayed(
+                autoHideRunnable,
+                settings.autoHideDelaySeconds * 1000L
+            )
+        }
+    }
+
     private fun updateOverlayLayout(settings: DockSettings) {
         val view = dockView ?: return
-        val params = buildLayoutParams(settings)
-        layoutParams = params
-        view.applySettings(settings)
+        val params = buildLayoutParams(settings, collapsed = isCollapsed)
+        view.applyState(settings, collapsed = isCollapsed)
         view.applyControlState(mediaControlManager.state.value)
         runCatching { windowManager.updateViewLayout(view, params) }
     }
 
-    private fun buildLayoutParams(settings: DockSettings): WindowManager.LayoutParams {
-        val widthPx = TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            settings.barWidthDp.toFloat(),
-            resources.displayMetrics
-        ).roundToInt()
+    @SuppressLint("RtlHardcoded")
+    private fun buildLayoutParams(
+        settings: DockSettings,
+        collapsed: Boolean
+    ): WindowManager.LayoutParams {
+        val widthPx: Int
+        val heightPx: Int
 
-        val heightPx = if (settings.fullHeight) {
-            WindowManager.LayoutParams.MATCH_PARENT
+        if (collapsed) {
+            if (settings.position.isHorizontal) {
+                widthPx = dp(96)
+                heightPx = dp(18)
+            } else {
+                widthPx = dp(18)
+                heightPx = dp(96)
+            }
+        } else if (settings.position.isHorizontal) {
+            widthPx = if (settings.fullHeight) {
+                WindowManager.LayoutParams.MATCH_PARENT
+            } else {
+                WindowManager.LayoutParams.WRAP_CONTENT
+            }
+            heightPx = dp(settings.barWidthDp)
         } else {
-            WindowManager.LayoutParams.WRAP_CONTENT
+            widthPx = dp(settings.barWidthDp)
+            heightPx = if (settings.fullHeight) {
+                WindowManager.LayoutParams.MATCH_PARENT
+            } else {
+                WindowManager.LayoutParams.WRAP_CONTENT
+            }
         }
 
-        @Suppress("RtlHardcoded")
-        val gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
+        val gravity = when (settings.position) {
+            DockPosition.LEFT -> Gravity.LEFT or Gravity.CENTER_VERTICAL
+            DockPosition.RIGHT -> Gravity.RIGHT or Gravity.CENTER_VERTICAL
+            DockPosition.TOP -> Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            DockPosition.BOTTOM -> Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        }
 
         val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -192,6 +261,13 @@ class SideDockService : Service() {
             }
         }
     }
+
+    private fun dp(value: Int): Int =
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            resources.displayMetrics
+        ).roundToInt()
 
     private fun createNotificationChannel() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

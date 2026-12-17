@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -34,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -41,12 +44,10 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -75,6 +76,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -86,8 +88,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.hamrahkhodro.sidemediabar.model.DockPosition
 import ir.hamrahkhodro.sidemediabar.model.DockPreferences
 import ir.hamrahkhodro.sidemediabar.model.DockSettings
+import ir.hamrahkhodro.sidemediabar.model.VolumeControlMode
 import ir.hamrahkhodro.sidemediabar.service.MediaListenerService
 import ir.hamrahkhodro.sidemediabar.service.SideDockService
 import ir.hamrahkhodro.sidemediabar.ui.theme.DockColors
@@ -177,6 +181,7 @@ private fun SideDockSetupScreen(preferences: DockPreferences) {
                         StatusControlCard(
                             serviceRunning = serviceRunning,
                             overlayGranted = permissions.overlayGranted,
+                            position = settings.position,
                             onToggle = {
                                 handleMasterToggle(
                                     context = context,
@@ -186,6 +191,7 @@ private fun SideDockSetupScreen(preferences: DockPreferences) {
                                 )
                             }
                         )
+                        DockPreviewCard(settings = settings)
                         PermissionsCard(
                             permissions = permissions,
                             onRequestOverlay = { openOverlaySettings(context) },
@@ -205,7 +211,6 @@ private fun SideDockSetupScreen(preferences: DockPreferences) {
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        DockPreviewCard(settings = settings)
                         SettingsCard(
                             settings = settings,
                             preferences = preferences
@@ -223,6 +228,7 @@ private fun SideDockSetupScreen(preferences: DockPreferences) {
                     StatusControlCard(
                         serviceRunning = serviceRunning,
                         overlayGranted = permissions.overlayGranted,
+                        position = settings.position,
                         onToggle = {
                             handleMasterToggle(
                                 context = context,
@@ -233,6 +239,10 @@ private fun SideDockSetupScreen(preferences: DockPreferences) {
                         }
                     )
                     DockPreviewCard(settings = settings)
+                    SettingsCard(
+                        settings = settings,
+                        preferences = preferences
+                    )
                     PermissionsCard(
                         permissions = permissions,
                         onRequestOverlay = { openOverlaySettings(context) },
@@ -243,10 +253,6 @@ private fun SideDockSetupScreen(preferences: DockPreferences) {
                                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
                         }
-                    )
-                    SettingsCard(
-                        settings = settings,
-                        preferences = preferences
                     )
                 }
             }
@@ -263,7 +269,7 @@ private fun HeaderSection() {
             color = DockColors.TextPrimary
         )
         Text(
-            text = "نوار عمودی مینیمال در سمت چپ صفحه برای کنترل سریع صدا و موسیقی روی تمام برنامه‌ها",
+            text = "نوار مینیمال و همیشه-آماده روی لبه نمایشگر برای کنترل سریع صدا و موسیقی در تمام برنامه‌ها",
             style = MaterialTheme.typography.bodyMedium,
             color = DockColors.TextSecondary
         )
@@ -274,12 +280,23 @@ private fun HeaderSection() {
 private fun StatusControlCard(
     serviceRunning: Boolean,
     overlayGranted: Boolean,
+    position: DockPosition,
     onToggle: () -> Unit
 ) {
     val activeColor = if (serviceRunning) DockColors.Emerald else DockColors.Amber
+    val edgeLabel = when (position) {
+        DockPosition.LEFT -> "چپ"
+        DockPosition.RIGHT -> "راست"
+        DockPosition.TOP -> "بالا"
+        DockPosition.BOTTOM -> "پایین"
+    }
+
     Card(
         colors = CardDefaults.cardColors(containerColor = DockColors.Surface),
-        border = BorderStroke(1.dp, if (serviceRunning) DockColors.Emerald.copy(alpha = 0.45f) else DockColors.Border),
+        border = BorderStroke(
+            1.dp,
+            if (serviceRunning) DockColors.Emerald.copy(alpha = 0.45f) else DockColors.Border
+        ),
         shape = RoundedCornerShape(16.dp)
     ) {
         Row(
@@ -310,16 +327,16 @@ private fun StatusControlCard(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = when {
-                            serviceRunning -> "نوار کناری فعال است"
+                            serviceRunning -> "نوار کنترل فعال است"
                             !overlayGranted -> "نیازمند مجوز نمایش روی برنامه‌ها"
-                            else -> "نوار کناری متوقف است"
+                            else -> "نوار کنترل متوقف است"
                         },
                         style = MaterialTheme.typography.titleMedium,
                         color = DockColors.TextPrimary
                     )
                     Text(
                         text = if (serviceRunning) {
-                            "هم‌اکنون در لبه سمت چپ نمایشگر ثابت است"
+                            "هم‌اکنون در لبه $edgeLabel نمایشگر قرار دارد"
                         } else {
                             "برای نمایش همیشگی کنار سایر اپ‌ها فعال کنید"
                         },
@@ -365,13 +382,26 @@ private fun DockPreviewCard(settings: DockSettings) {
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = "پیش‌نمایش جایگاه روی صفحه",
-                style = MaterialTheme.typography.titleMedium,
-                color = DockColors.TextPrimary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "پیش‌نمایش جایگاه روی صفحه",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = DockColors.TextPrimary
+                )
+                if (settings.autoHideEnabled) {
+                    Text(
+                        text = "مخفی‌شونده (${settings.autoHideDelaySeconds} ثانیه)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DockColors.Primary
+                    )
+                }
+            }
 
-            // Force LTR inside preview so the dock sits on the physical LEFT side
+            // Force LTR inside preview so Left/Right match the physical screen sides
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Box(
                     modifier = Modifier
@@ -381,13 +411,9 @@ private fun DockPreviewCard(settings: DockSettings) {
                         .background(Color(0xFF141C2B))
                         .border(1.dp, DockColors.Border, RoundedCornerShape(12.dp))
                 ) {
-                    // Mock underlying app (e.g., navigation map / launcher)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = 52.dp, end = 16.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "سایر برنامه‌ها (مسیریاب، موزیک، لانچر)",
@@ -397,49 +423,94 @@ private fun DockPreviewCard(settings: DockSettings) {
                     }
 
                     val dockAlpha = (settings.backgroundAlphaPercent / 100f).coerceIn(0.55f, 1f)
-                    val dockWidth = when {
+                    val thickness = when {
                         settings.barWidthDp <= 50 -> 30.dp
                         settings.barWidthDp >= 64 -> 40.dp
                         else -> 34.dp
                     }
-                    val shape = if (settings.fullHeight) {
-                        RoundedCornerShape(0.dp)
-                    } else {
-                        RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)
-                    }
+                    val shape = previewShape(settings.position, settings.fullHeight)
+                    val dockBg = Color(0xFF0C1018).copy(alpha = dockAlpha)
+                    val borderStroke = Color.White.copy(alpha = 0.16f)
 
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .then(
-                                if (settings.fullHeight) Modifier.fillMaxHeight()
-                                else Modifier.padding(vertical = 12.dp)
-                            )
-                            .width(dockWidth)
-                            .clip(shape)
-                            .background(Color(0xFF0C1018).copy(alpha = dockAlpha))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), shape)
-                            .padding(vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        PreviewIcon(Icons.Rounded.Add)
-                        PreviewIcon(Icons.Rounded.VolumeOff, tint = DockColors.Red.copy(alpha = 0.85f))
-                        PreviewIcon(Icons.Rounded.Remove)
-                        Box(
+                    if (settings.position.isHorizontal) {
+                        val align = if (settings.position == DockPosition.TOP) {
+                            Alignment.TopCenter
+                        } else {
+                            Alignment.BottomCenter
+                        }
+                        Row(
                             modifier = Modifier
-                                .width(14.dp)
-                                .height(1.dp)
-                                .background(Color.White.copy(alpha = 0.18f))
-                        )
-                        PreviewIcon(Icons.Rounded.SkipPrevious)
-                        PreviewIcon(Icons.Rounded.Pause)
-                        PreviewIcon(Icons.Rounded.SkipNext)
+                                .align(align)
+                                .then(
+                                    if (settings.fullHeight) Modifier.fillMaxWidth()
+                                    else Modifier.padding(horizontal = 24.dp)
+                                )
+                                .height(thickness)
+                                .clip(shape)
+                                .background(dockBg)
+                                .border(1.dp, borderStroke, shape)
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            PreviewIconsContent(isHorizontal = true)
+                        }
+                    } else {
+                        val align = if (settings.position == DockPosition.LEFT) {
+                            Alignment.CenterStart
+                        } else {
+                            Alignment.CenterEnd
+                        }
+                        Column(
+                            modifier = Modifier
+                                .align(align)
+                                .then(
+                                    if (settings.fullHeight) Modifier.fillMaxHeight()
+                                    else Modifier.padding(vertical = 12.dp)
+                                )
+                                .width(thickness)
+                                .clip(shape)
+                                .background(dockBg)
+                                .border(1.dp, borderStroke, shape)
+                                .padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            PreviewIconsContent(isHorizontal = false)
+                        }
                     }
                 }
             }
         }
     }
+}
+
+private fun previewShape(position: DockPosition, fullEdge: Boolean): Shape {
+    if (fullEdge) return RoundedCornerShape(0.dp)
+    return when (position) {
+        DockPosition.LEFT -> RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)
+        DockPosition.RIGHT -> RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp)
+        DockPosition.TOP -> RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)
+        DockPosition.BOTTOM -> RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+    }
+}
+
+@Composable
+private fun PreviewIconsContent(isHorizontal: Boolean) {
+    PreviewIcon(Icons.Rounded.Add)
+    PreviewIcon(Icons.AutoMirrored.Rounded.VolumeOff, tint = DockColors.Red.copy(alpha = 0.85f))
+    PreviewIcon(Icons.Rounded.Remove)
+    Box(
+        modifier = Modifier
+            .then(
+                if (isHorizontal) Modifier.width(1.dp).height(14.dp)
+                else Modifier.width(14.dp).height(1.dp)
+            )
+            .background(Color.White.copy(alpha = 0.18f))
+    )
+    PreviewIcon(Icons.Rounded.SkipPrevious)
+    PreviewIcon(Icons.Rounded.Pause)
+    PreviewIcon(Icons.Rounded.SkipNext)
 }
 
 @Composable
@@ -607,6 +678,7 @@ private fun PermissionRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsCard(
     settings: DockSettings,
@@ -624,21 +696,119 @@ private fun SettingsCard(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "ظاهر و رفتار نوار",
+                text = "تنظیمات و ظاهر نوار",
                 style = MaterialTheme.typography.titleMedium,
                 color = DockColors.TextPrimary
             )
 
-            // Dock height style
+            // 1. Edge position selector
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "حالت قرارگیری",
+                    text = "جایگاه نوار روی صفحه",
                     style = MaterialTheme.typography.bodyMedium,
                     color = DockColors.TextPrimary
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(
+                        DockPosition.LEFT to "چپ",
+                        DockPosition.RIGHT to "راست",
+                        DockPosition.TOP to "بالا",
+                        DockPosition.BOTTOM to "پایین"
+                    ).forEach { (pos, label) ->
+                        DockChoiceChip(
+                            label = label,
+                            selected = settings.position == pos,
+                            onClick = { preferences.setPosition(pos) }
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = DockColors.Border)
+
+            // 2. Auto-hide / collapsible mode
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingSwitchRow(
+                    title = "حالت مخفی‌شونده خودکار",
+                    subtitle = "پس از چند ثانیه بدون لمس، به یک زبانه باریک در لبه صفحه جمع می‌شود و با یک لمس دوباره باز می‌شود",
+                    checked = settings.autoHideEnabled,
+                    onCheckedChange = { preferences.setAutoHideEnabled(it) }
+                )
+
+                if (settings.autoHideEnabled) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "زمان جمع‌شدن خودکار",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DockColors.TextSecondary
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf(3, 5, 8, 12).forEach { sec ->
+                                DockChoiceChip(
+                                    label = "$sec ثانیه",
+                                    selected = settings.autoHideDelaySeconds == sec,
+                                    onClick = { preferences.setAutoHideDelaySeconds(sec) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = DockColors.Border)
+
+            // 3. Volume control strategy for car head units
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "روش کنترل صدا در ضبط خودرو",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DockColors.TextPrimary
+                )
+                Text(
+                    text = "اگر با زدن دکمه‌های صدا، ضبط دوباره سطح صدا را به حالت قبل برمی‌گرداند، حالت «هوشمند» یا «کنترل نرم‌افزاری» مشکل را حل می‌کند",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DockColors.TextSecondary
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(
+                        VolumeControlMode.AUTO to "هوشمند (پیشنهادی)",
+                        VolumeControlMode.SYSTEM_DIRECT to "تنظیم مستقیم",
+                        VolumeControlMode.SYSTEM_SUGGESTED to "سیستم اندروید",
+                        VolumeControlMode.SOFTWARE_GAIN to "کنترل نرم‌افزاری"
+                    ).forEach { (mode, label) ->
+                        DockChoiceChip(
+                            label = label,
+                            selected = settings.volumeControlMode == mode,
+                            onClick = { preferences.setVolumeControlMode(mode) }
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = DockColors.Border)
+
+            // 4. Full edge vs compact capsule
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "حالت نمایش",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DockColors.TextPrimary
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     DockChoiceChip(
-                        label = "تمام‌قد (حالت سیستم اندروید)",
+                        label = "تمام‌طول لبه (شبیه سیستم)",
                         selected = settings.fullHeight,
                         onClick = { preferences.setFullHeight(true) }
                     )
@@ -650,10 +820,10 @@ private fun SettingsCard(
                 }
             }
 
-            // Width selector
+            // 5. Thickness selector
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "عرض نوار کناری",
+                    text = "ضخامت نوار",
                     style = MaterialTheme.typography.bodyMedium,
                     color = DockColors.TextPrimary
                 )
@@ -668,7 +838,7 @@ private fun SettingsCard(
                 }
             }
 
-            // Opacity slider
+            // 6. Opacity slider
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -708,7 +878,7 @@ private fun SettingsCard(
 
             SettingSwitchRow(
                 title = "نمایش نوار صدای سیستم اندروید",
-                subtitle = "در حالت خاموش، سطح صدا فقط با خط باریک روی نوار کناری نمایش داده می‌شود",
+                subtitle = "در حالت خاموش، سطح صدا فقط با خط باریک روی نوار نمایش داده می‌شود",
                 checked = settings.showSystemVolumeUi,
                 onCheckedChange = { preferences.setShowSystemVolumeUi(it) }
             )
