@@ -380,20 +380,45 @@ class OverlayDockView(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun attachSimpleTap(button: ImageButton, action: () -> Unit) {
-        button.setOnClickListener { view ->
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            onInteraction()
-            action()
-        }
+        var isTouchInside = false
         button.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    onInteraction()
+                    isTouchInside = true
+                    view.isPressed = true
                     animatePress(view, pressed = true)
+                    onInteraction()
+                    true
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> animatePress(view, pressed = false)
+                MotionEvent.ACTION_MOVE -> {
+                    val inside = event.x >= -dp(8) && event.x <= view.width + dp(8) &&
+                        event.y >= -dp(8) && event.y <= view.height + dp(8)
+                    if (inside != isTouchInside) {
+                        isTouchInside = inside
+                        view.isPressed = inside
+                        animatePress(view, pressed = inside)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    view.isPressed = false
+                    animatePress(view, pressed = false)
+                    if (isTouchInside) {
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        onInteraction()
+                        action()
+                    }
+                    isTouchInside = false
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    isTouchInside = false
+                    view.isPressed = false
+                    animatePress(view, pressed = false)
+                    true
+                }
+                else -> false
             }
-            false
         }
     }
 

@@ -21,15 +21,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Snapshot of current media playback and audio stream state shown by the dock.
+ * Snapshot of current media playback, audio stream, and diagnostic backend state.
  */
 data class DockControlState(
     val currentVolume: Int = 0,
     val maxVolume: Int = VolumeCalculator.SOFTWARE_MAX_STEPS,
+    val streamCurrentVolume: Int = 0,
+    val streamMaxVolume: Int = 15,
     val isMuted: Boolean = false,
     val isPlaying: Boolean = false,
     val hasActiveSessionSync: Boolean = false,
-    val usingSoftwareGain: Boolean = false
+    val usingSoftwareGain: Boolean = false,
+    val mcuSnapbackDetected: Boolean = false,
+    val softwareBackend: SoftwareAudioBackend = SoftwareAudioBackend.IDLE
 ) {
     val volumeFraction: Float
         get() = VolumeCalculator.computeVolumeFraction(currentVolume, maxVolume, isMuted)
@@ -38,9 +42,8 @@ data class DockControlState(
 /**
  * Coordinates system audio volume/mute control and universal media transport actions.
  *
- * Includes MCU snap-back detection for Android car head units: if the head unit reverts
- * [AudioManager.adjustSuggestedStreamVolume], it falls back to [AudioManager.setStreamVolume],
- * and if the MCU locks both, automatically falls back to [SoftwareVolumeController].
+ * Supports car head units whose MCU locks Android's [AudioManager] stream volume via automatic
+ * snap-back detection and [SoftwareVolumeController] fallback.
  */
 class MediaControlManager(
     private val context: Context,
@@ -60,6 +63,7 @@ class MediaControlManager(
     private var trackedController: MediaController? = null
     private var isStarted = false
     private var autoSoftwareFallback = false
+    private var mcuSnapbackDetected = false
     private var pendingCheckRunnable: Runnable? = null
 
     private val controllerCallback = object : MediaController.Callback() {
@@ -166,7 +170,7 @@ class MediaControlManager(
     }
 
     fun skipPrevious() {
-        val controller = resolveActiveController()
+        val controller = resolveTransportController(PlaybackState.ACTION_SKIP_TO_PREVIOUS)
         if (controller != null) {
             controller.transportControls.skipToPrevious()
         } else {
@@ -175,7 +179,9 @@ class MediaControlManager(
     }
 
     fun playPause() {
-        val controller = resolveActiveController()
+        val controller = resolveTransportController(
+            PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE
+        )
         if (controller != null) {
             val isPlaying = isPlayingState(controller.playbackState)
             if (isPlaying) {
@@ -190,7 +196,7 @@ class MediaControlManager(
     }
 
     fun skipNext() {
-        val controller = resolveActiveController()
+        val controller = resolveTransportController(PlaybackState.ACTION_SKIP_TO_NEXT)
         if (controller != null) {
             controller.transportControls.skipToNext()
         } else {
@@ -199,28 +205,37 @@ class MediaControlManager(
     }
 
     fun refreshVolumeState() {
+        val streamMax = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val streamCurrent = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, streamMax)
+        val streamMuted = isStreamCurrentlyMuted(streamCurrent)
+
         if (isSoftwareGainActive()) {
             val settings = preferences.readSettings()
             _state.value = _state.value.copy(
                 currentVolume = settings.softwareVolumeStep,
                 maxVolume = VolumeCalculator.SOFTWARE_MAX_STEPS,
+                streamCurrentVolume = streamCurrent,
+                streamMaxVolume = streamMax,
                 isMuted = settings.softwareMuted || settings.softwareVolumeStep == 0,
-                usingSoftwareGain = true
+                usingSoftwareGain = true,
+                mcuSnapbackDetected = mcuSnapbackDetected,
+                softwareBackend = softwareVolumeController.activeBackend
             )
             return
         }
 
-        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, max)
-        val muted = isStreamCurrentlyMuted(current)
-        if (!muted && current > 0) {
-            preferences.saveLastNonZeroVolume(current)
+        if (!streamMuted && streamCurrent > 0) {
+            preferences.saveLastNonZeroVolume(streamCurrent)
         }
         _state.value = _state.value.copy(
-            currentVolume = current,
-            maxVolume = max,
-            isMuted = muted,
-            usingSoftwareGain = false
+            currentVolume = streamCurrent,
+            maxVolume = streamMax,
+            streamCurrentVolume = streamCurrent,
+            streamMaxVolume = streamMax,
+            isMuted = streamMuted,
+            usingSoftwareGain = false,
+            mcuSnapbackDetected = mcuSnapbackDetected,
+            softwareBackend = softwareVolumeController.activeBackend
         )
     }
 
@@ -240,8 +255,10 @@ class MediaControlManager(
         val beforeMuted = isStreamCurrentlyMuted(beforeVolume)
 
         when (settings.volumeControlMode) {
-            VolumeControlMode.SYSTEM_DIRECT -> performDirectStreamAction(action, beforeVolume, beforeMuted, max, flags)
-            VolumeControlMode.SYSTEM_SUGGESTED -> performSuggestedStreamAction(action, beforeVolume, beforeMuted, max, flags)
+            VolumeControlMode.SYSTEM_DIRECT ->
+                performDirectStreamAction(action, beforeVolume, beforeMuted, max, flags)
+            VolumeControlMode.SYSTEM_SUGGESTED ->
+                performSuggestedStreamAction(action, beforeVolume, beforeMuted, max, flags)
             VolumeControlMode.AUTO -> {
                 performSuggestedStreamAction(action, beforeVolume, beforeMuted, max, flags)
                 if (actionHasRoomToChange(action, beforeVolume, beforeMuted, max)) {
@@ -279,6 +296,7 @@ class MediaControlManager(
             val snappedBack = currentAfter == beforeVolume && mutedAfter == beforeMuted
 
             if (!snappedBack) {
+                mcuSnapbackDetected = false
                 refreshVolumeState()
                 return@Runnable
             }
@@ -299,10 +317,12 @@ class MediaControlManager(
                     flags = flags,
                     alreadyTriedDirect = true
                 )
-            } else if (softwareVolumeController.isSupported()) {
-                // Both system volume paths were reverted by the car MCU; switch smoothly to software gain
-                autoSoftwareFallback = true
-                performSoftwareVolumeAction(action)
+            } else {
+                mcuSnapbackDetected = true
+                if (softwareVolumeController.isSupported()) {
+                    autoSoftwareFallback = true
+                    performSoftwareVolumeAction(action)
+                }
                 refreshVolumeState()
             }
         }
@@ -340,14 +360,14 @@ class MediaControlManager(
                 }
                 audioManager.adjustSuggestedStreamVolume(
                     AudioManager.ADJUST_RAISE,
-                    AudioManager.USE_DEFAULT_STREAM_TYPE,
+                    AudioManager.STREAM_MUSIC,
                     flags
                 )
             }
             VolumeAction.DOWN -> {
                 audioManager.adjustSuggestedStreamVolume(
                     AudioManager.ADJUST_LOWER,
-                    AudioManager.USE_DEFAULT_STREAM_TYPE,
+                    AudioManager.STREAM_MUSIC,
                     flags
                 )
             }
@@ -358,7 +378,7 @@ class MediaControlManager(
                     if (beforeVolume > 0) preferences.saveLastNonZeroVolume(beforeVolume)
                     audioManager.adjustSuggestedStreamVolume(
                         AudioManager.ADJUST_MUTE,
-                        AudioManager.USE_DEFAULT_STREAM_TYPE,
+                        AudioManager.STREAM_MUSIC,
                         flags
                     )
                     if (!isStreamCurrentlyMuted()) {
@@ -447,7 +467,7 @@ class MediaControlManager(
     private fun unmuteStream(flags: Int, max: Int) {
         audioManager.adjustSuggestedStreamVolume(
             AudioManager.ADJUST_UNMUTE,
-            AudioManager.USE_DEFAULT_STREAM_TYPE,
+            AudioManager.STREAM_MUSIC,
             flags
         )
         audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, flags)
@@ -476,18 +496,33 @@ class MediaControlManager(
     private fun volumeFlags(showSystemUi: Boolean): Int =
         if (showSystemUi) AudioManager.FLAG_SHOW_UI else 0
 
-    private fun resolveActiveController(): MediaController? {
+    private fun resolveTransportController(requiredActionMask: Long): MediaController? {
+        if (preferences.readSettings().preferStandardMediaKeys) return null
         if (!MediaListenerService.isEnabled(context)) return null
+
         val active = runCatching {
             sessionManager.getActiveSessions(MediaListenerService.componentName(context))
         }.getOrNull().orEmpty()
         attachPrimaryController(active)
-        return trackedController
+
+        val candidate = trackedController ?: return null
+        val playbackState = candidate.playbackState ?: return null
+        val stateCode = playbackState.state
+        val isActive = stateCode == PlaybackState.STATE_PLAYING ||
+            stateCode == PlaybackState.STATE_BUFFERING ||
+            stateCode == PlaybackState.STATE_PAUSED
+        if (!isActive) return null
+
+        val supportedActions = playbackState.actions
+        if (supportedActions != 0L && (supportedActions and requiredActionMask) == 0L) {
+            return null
+        }
+        return candidate
     }
 
     private fun attachPrimaryController(controllers: List<MediaController>) {
         val primary = controllers.firstOrNull { isPlayingState(it.playbackState) }
-            ?: controllers.firstOrNull()
+            ?: controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PAUSED }
 
         if (trackedController?.sessionToken != primary?.sessionToken) {
             detachController()
@@ -529,6 +564,8 @@ class MediaControlManager(
         return DockControlState(
             currentVolume = current,
             maxVolume = max,
+            streamCurrentVolume = current,
+            streamMaxVolume = max,
             isMuted = isStreamCurrentlyMuted(current)
         )
     }

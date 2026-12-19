@@ -88,6 +88,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.hamrahkhodro.sidemediabar.media.DockControlState
+import ir.hamrahkhodro.sidemediabar.media.SoftwareAudioBackend
 import ir.hamrahkhodro.sidemediabar.model.DockPosition
 import ir.hamrahkhodro.sidemediabar.model.DockPreferences
 import ir.hamrahkhodro.sidemediabar.model.DockSettings
@@ -132,6 +134,7 @@ private fun SideDockSetupScreen(preferences: DockPreferences) {
 
     val settings by preferences.settings.collectAsStateWithLifecycle()
     val serviceRunning by SideDockService.isRunning.collectAsStateWithLifecycle()
+    val liveControlState by SideDockService.liveControlState.collectAsStateWithLifecycle()
     var permissions by remember { mutableStateOf(readPermissionStatus(context)) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -213,6 +216,7 @@ private fun SideDockSetupScreen(preferences: DockPreferences) {
                     ) {
                         SettingsCard(
                             settings = settings,
+                            liveControlState = liveControlState,
                             preferences = preferences
                         )
                     }
@@ -241,6 +245,7 @@ private fun SideDockSetupScreen(preferences: DockPreferences) {
                     DockPreviewCard(settings = settings)
                     SettingsCard(
                         settings = settings,
+                        liveControlState = liveControlState,
                         preferences = preferences
                     )
                     PermissionsCard(
@@ -682,6 +687,7 @@ private fun PermissionRow(
 @Composable
 private fun SettingsCard(
     settings: DockSettings,
+    liveControlState: DockControlState,
     preferences: DockPreferences
 ) {
     Card(
@@ -792,6 +798,41 @@ private fun SettingsCard(
                         )
                     }
                 }
+
+                // Live audio diagnostic readout for car head-unit troubleshooting
+                val backendLabel = when (liveControlState.softwareBackend) {
+                    SoftwareAudioBackend.DYNAMICS_PROCESSING -> "نرم‌افزاری فعال (DynamicsProcessing)"
+                    SoftwareAudioBackend.EQUALIZER_FALLBACK -> "نرم‌افزاری جایگزین (Equalizer)"
+                    SoftwareAudioBackend.UNSUPPORTED -> "توسط رام دستگاه مسدود شده"
+                    SoftwareAudioBackend.IDLE -> if (liveControlState.usingSoftwareGain) "فعال" else "غیرفعال"
+                }
+                val diagnosticSummary = buildString {
+                    append("صدای سیستم اندروید: ${liveControlState.streamCurrentVolume} از ${liveControlState.streamMaxVolume}")
+                    if (liveControlState.mcuSnapbackDetected) {
+                        append("  •  قفل MCU شناسایی شد")
+                    }
+                    if (liveControlState.usingSoftwareGain || liveControlState.softwareBackend != SoftwareAudioBackend.IDLE) {
+                        append("\nموتور نرم‌افزاری: $backendLabel")
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(DockColors.SurfaceElevated)
+                        .border(1.dp, DockColors.Border, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = diagnosticSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (liveControlState.softwareBackend == SoftwareAudioBackend.UNSUPPORTED) {
+                            DockColors.Amber
+                        } else {
+                            DockColors.TextSecondary
+                        }
+                    )
+                }
             }
 
             HorizontalDivider(color = DockColors.Border)
@@ -868,6 +909,13 @@ private fun SettingsCard(
             }
 
             HorizontalDivider(color = DockColors.Border)
+
+            SettingSwitchRow(
+                title = "کلیدهای استاندارد پخش رسانه",
+                subtitle = "ارسال مستقیم دستور قبلی/بعدی/توقف برای سازگاری کامل با پخش‌کننده ضبط خودرو",
+                checked = settings.preferStandardMediaKeys,
+                onCheckedChange = { preferences.setPreferStandardMediaKeys(it) }
+            )
 
             SettingSwitchRow(
                 title = "اجرای خودکار با روشن شدن دستگاه",

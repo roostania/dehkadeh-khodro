@@ -57,6 +57,7 @@ data class DockSettings(
     val autoHideDelaySeconds: Int = 5,
     val autoStartOnBoot: Boolean = true,
     val showSystemVolumeUi: Boolean = false,
+    val preferStandardMediaKeys: Boolean = true,
     val volumeControlMode: VolumeControlMode = VolumeControlMode.AUTO,
     val lastNonZeroVolume: Int = -1,
     val softwareVolumeStep: Int = VolumeCalculator.SOFTWARE_MAX_STEPS,
@@ -96,6 +97,7 @@ class DockPreferences(context: Context) {
         ),
         autoStartOnBoot = prefs.getBoolean(KEY_AUTO_START_ON_BOOT, true),
         showSystemVolumeUi = prefs.getBoolean(KEY_SHOW_SYSTEM_VOLUME_UI, false),
+        preferStandardMediaKeys = prefs.getBoolean(KEY_PREFER_STANDARD_MEDIA_KEYS, true),
         volumeControlMode = VolumeControlMode.fromName(
             prefs.getString(KEY_VOLUME_MODE, VolumeControlMode.AUTO.name)
         ),
@@ -147,6 +149,10 @@ class DockPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_SHOW_SYSTEM_VOLUME_UI, showUi).apply()
     }
 
+    fun setPreferStandardMediaKeys(preferStandard: Boolean) {
+        prefs.edit().putBoolean(KEY_PREFER_STANDARD_MEDIA_KEYS, preferStandard).apply()
+    }
+
     fun setVolumeControlMode(mode: VolumeControlMode) {
         prefs.edit().putString(KEY_VOLUME_MODE, mode.name).apply()
     }
@@ -175,6 +181,7 @@ class DockPreferences(context: Context) {
         private const val KEY_AUTO_HIDE_DELAY_SEC = "auto_hide_delay_sec"
         private const val KEY_AUTO_START_ON_BOOT = "auto_start_on_boot"
         private const val KEY_SHOW_SYSTEM_VOLUME_UI = "show_system_volume_ui"
+        private const val KEY_PREFER_STANDARD_MEDIA_KEYS = "prefer_standard_media_keys"
         private const val KEY_VOLUME_MODE = "volume_control_mode"
         private const val KEY_LAST_NON_ZERO_VOLUME = "last_non_zero_volume"
         private const val KEY_SOFTWARE_VOLUME_STEP = "software_volume_step"

@@ -22,6 +22,7 @@ import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import ir.hamrahkhodro.sidemediabar.R
+import ir.hamrahkhodro.sidemediabar.media.DockControlState
 import ir.hamrahkhodro.sidemediabar.media.MediaControlManager
 import ir.hamrahkhodro.sidemediabar.model.DockPosition
 import ir.hamrahkhodro.sidemediabar.model.DockPreferences
@@ -50,6 +51,25 @@ class SideDockService : Service() {
     private var dockView: OverlayDockView? = null
     private var isCollapsed = false
     private var lastVolumeMode: VolumeControlMode? = null
+    private var lastLayoutKey: LayoutKey? = null
+
+    private data class LayoutKey(
+        val position: DockPosition,
+        val barWidthDp: Int,
+        val backgroundAlphaPercent: Int,
+        val fullHeight: Boolean,
+        val autoHideEnabled: Boolean,
+        val autoHideDelaySeconds: Int
+    ) {
+        constructor(s: DockSettings) : this(
+            s.position,
+            s.barWidthDp,
+            s.backgroundAlphaPercent,
+            s.fullHeight,
+            s.autoHideEnabled,
+            s.autoHideDelaySeconds
+        )
+    }
 
     private val autoHideHandler = Handler(Looper.getMainLooper())
     private val autoHideRunnable = Runnable {
@@ -78,6 +98,7 @@ class SideDockService : Service() {
 
         val initialSettings = preferences.readSettings()
         lastVolumeMode = initialSettings.volumeControlMode
+        lastLayoutKey = LayoutKey(initialSettings)
         mediaControlManager.start()
         attachOverlay(initialSettings)
         scheduleAutoHideIfNeeded(initialSettings)
@@ -134,17 +155,22 @@ class SideDockService : Service() {
                     lastVolumeMode = settings.volumeControlMode
                     mediaControlManager.onVolumeModeChanged(settings.volumeControlMode)
                 }
-                if (!settings.autoHideEnabled) {
-                    isCollapsed = false
-                    autoHideHandler.removeCallbacks(autoHideRunnable)
-                } else {
-                    scheduleAutoHideIfNeeded(settings)
+                val newLayoutKey = LayoutKey(settings)
+                if (lastLayoutKey != newLayoutKey) {
+                    lastLayoutKey = newLayoutKey
+                    if (!settings.autoHideEnabled) {
+                        isCollapsed = false
+                        autoHideHandler.removeCallbacks(autoHideRunnable)
+                    } else {
+                        scheduleAutoHideIfNeeded(settings)
+                    }
+                    updateOverlayLayout(settings)
                 }
-                updateOverlayLayout(settings)
             }
         }
         serviceScope.launch {
             mediaControlManager.state.collect { controlState ->
+                _liveControlState.value = controlState
                 dockView?.applyControlState(controlState)
             }
         }
@@ -329,6 +355,9 @@ class SideDockService : Service() {
 
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
+
+        private val _liveControlState = MutableStateFlow(DockControlState())
+        val liveControlState: StateFlow<DockControlState> = _liveControlState.asStateFlow()
 
         fun start(context: Context): Boolean {
             if (!Settings.canDrawOverlays(context)) return false
