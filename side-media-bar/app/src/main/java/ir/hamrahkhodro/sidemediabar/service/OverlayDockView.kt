@@ -4,8 +4,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
@@ -113,13 +115,18 @@ class OverlayDockView(
             visibility = View.GONE
             isClickable = true
             isFocusable = false
-            setOnClickListener { view ->
-                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                onExpandFromHandle()
+            setOnTouchListener { view, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onExpandFromHandle()
+                    true
+                } else {
+                    false
+                }
             }
         }
         handleGrip = View(context)
-        handleView.addView(handleGrip, LayoutParams(dp(3), dp(36), Gravity.CENTER))
+        handleView.addView(handleGrip, LayoutParams(dp(4), dp(48), Gravity.CENTER))
 
         addView(
             dockContainer,
@@ -130,6 +137,17 @@ class OverlayDockView(
 
         applyState(currentSettings, collapsed = false)
         applyControlState(currentControlState)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val w = right - left
+            val h = bottom - top
+            if (w > 0 && h > 0) {
+                systemGestureExclusionRects = listOf(Rect(0, 0, w, h))
+            }
+        }
     }
 
     fun applyState(settings: DockSettings, collapsed: Boolean) {
@@ -154,10 +172,10 @@ class OverlayDockView(
     }
 
     private fun applyCollapsedHandleStyle(settings: DockSettings) {
-        val alphaInt = ((settings.backgroundAlphaPercent / 100f) * 230f).roundToInt().coerceIn(110, 235)
+        val alphaInt = ((settings.backgroundAlphaPercent / 100f) * 235f).roundToInt().coerceIn(140, 240)
         val bgColor = Color.argb(alphaInt, 12, 16, 24)
-        val borderColor = Color.argb(72, 255, 255, 255)
-        val radius = dpF(12)
+        val borderColor = Color.argb(110, 255, 255, 255)
+        val radius = dpF(14)
 
         background = buildDirectionalBackground(
             position = settings.position,
@@ -167,9 +185,9 @@ class OverlayDockView(
         )
 
         val gripLp = if (settings.position.isHorizontal) {
-            LayoutParams(dp(36), dp(3), Gravity.CENTER)
+            LayoutParams(dp(48), dp(4), Gravity.CENTER)
         } else {
-            LayoutParams(dp(3), dp(36), Gravity.CENTER)
+            LayoutParams(dp(4), dp(48), Gravity.CENTER)
         }
         handleGrip.layoutParams = gripLp
         handleGrip.background = GradientDrawable().apply {

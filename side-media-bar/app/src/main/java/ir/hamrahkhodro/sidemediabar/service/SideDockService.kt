@@ -118,6 +118,14 @@ class SideDockService : Service() {
                     mediaControlManager.syncMediaSessionListener()
                 }
             }
+            ACTION_EXPAND -> {
+                if (isCollapsed) {
+                    isCollapsed = false
+                    val current = preferences.readSettings()
+                    updateOverlayLayout(current)
+                    scheduleAutoHideIfNeeded(current)
+                }
+            }
         }
         return START_STICKY
     }
@@ -238,11 +246,11 @@ class SideDockService : Service() {
 
         if (collapsed) {
             if (settings.position.isHorizontal) {
-                widthPx = dp(96)
-                heightPx = dp(18)
+                widthPx = dp(116)
+                heightPx = dp(26)
             } else {
-                widthPx = dp(18)
-                heightPx = dp(96)
+                widthPx = dp(26)
+                heightPx = dp(116)
             }
         } else if (settings.position.isHorizontal) {
             widthPx = if (settings.fullHeight) {
@@ -267,9 +275,14 @@ class SideDockService : Service() {
             DockPosition.BOTTOM -> Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         }
 
-        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        val flags = if (!collapsed && settings.fullHeight && !settings.position.isHorizontal) {
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        } else {
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        }
 
         return WindowManager.LayoutParams(
             widthPx,
@@ -352,6 +365,7 @@ class SideDockService : Service() {
 
         const val ACTION_STOP = "ir.hamrahkhodro.sidemediabar.STOP"
         const val ACTION_SYNC_SESSION = "ir.hamrahkhodro.sidemediabar.SYNC_SESSION"
+        const val ACTION_EXPAND = "ir.hamrahkhodro.sidemediabar.EXPAND"
 
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
@@ -361,7 +375,9 @@ class SideDockService : Service() {
 
         fun start(context: Context): Boolean {
             if (!Settings.canDrawOverlays(context)) return false
-            val intent = Intent(context, SideDockService::class.java)
+            val intent = Intent(context, SideDockService::class.java).apply {
+                if (_isRunning.value) action = ACTION_EXPAND
+            }
             return runCatching {
                 context.startForegroundService(intent)
                 true
